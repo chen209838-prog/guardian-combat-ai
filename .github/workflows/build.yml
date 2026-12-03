@@ -3,6 +3,7 @@ on:
   push:
     paths:
       - 'Guardian-Combat-AI-*.zip'
+      - '.github/workflows/build.yml'
       - 'src/**'
       - 'build.gradle'
       - 'gradle.properties'
@@ -24,15 +25,19 @@ jobs:
           if [ -f build.gradle ]; then
             echo "PROJECT_DIR=." >> "$GITHUB_ENV"
           else
-            mapfile -t archives < <(find . -maxdepth 1 -type f -name 'Guardian-Combat-AI-*-source.zip' | sort)
+            mapfile -t archives < <(find . -maxdepth 1 -type f -name 'Guardian-Combat-AI-*-source*.zip' | sort)
             if [ "${#archives[@]}" -ne 1 ]; then
               echo "Upload exactly one Guardian-Combat-AI source ZIP at the repository root."
               exit 1
             fi
             mkdir -p source
             unzip -q "${archives[0]}" -d source
-            test -f source/build.gradle
-            echo "PROJECT_DIR=source" >> "$GITHUB_ENV"
+            mapfile -t projects < <(find source -maxdepth 3 -type f -name build.gradle | sort)
+            if [ "${#projects[@]}" -ne 1 ]; then
+              echo 'Expected exactly one Gradle project in source archive.'
+              exit 1
+            fi
+            echo "PROJECT_DIR=$(dirname "${projects[0]}")" >> "$GITHUB_ENV"
           fi
       - uses: actions/setup-java@v4
         with:
