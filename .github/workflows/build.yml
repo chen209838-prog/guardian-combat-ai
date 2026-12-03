@@ -1,0 +1,51 @@
+name: Build Guardian Combat AI
+on:
+  push:
+    paths:
+      - 'Guardian-Combat-AI-*.zip'
+      - 'src/**'
+      - 'build.gradle'
+      - 'gradle.properties'
+      - 'settings.gradle'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Prepare source
+        shell: bash
+        run: |
+          if [ -f build.gradle ]; then
+            echo "PROJECT_DIR=." >> "$GITHUB_ENV"
+          else
+            mapfile -t archives < <(find . -maxdepth 1 -type f -name 'Guardian-Combat-AI-*-source.zip' | sort)
+            if [ "${#archives[@]}" -ne 1 ]; then
+              echo "Upload exactly one Guardian-Combat-AI source ZIP at the repository root."
+              exit 1
+            fi
+            mkdir -p source
+            unzip -q "${archives[0]}" -d source
+            test -f source/build.gradle
+            echo "PROJECT_DIR=source" >> "$GITHUB_ENV"
+          fi
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.2.1'
+      - name: Compile mod
+        working-directory: ${{ env.PROJECT_DIR }}
+        run: gradle --no-daemon build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: guardian-combat-ai
+          path: ${{ env.PROJECT_DIR }}/build/libs/*.jar
+          if-no-files-found: error
