@@ -27,7 +27,7 @@ jobs:
         run: gradle --no-daemon build
       - uses: actions/upload-artifact@v4
         with:
-          name: villager-defense-ai-alpha4
+          name: villager-defense-ai-alpha5
           path: villager-defense/build/libs/*.jar
           if-no-files-found: error
       - name: Source archive
