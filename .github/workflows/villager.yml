@@ -1,0 +1,40 @@
+name: Build Villager Defense AI
+on:
+  push:
+    paths:
+      - 'tools/villager_defense_scaffold.py'
+      - '.github/workflows/villager.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Generate independent project
+        run: python3 tools/villager_defense_scaffold.py villager-defense
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.2.1'
+      - name: Compile
+        working-directory: villager-defense
+        run: gradle --no-daemon build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: villager-defense-ai-alpha1
+          path: villager-defense/build/libs/*.jar
+          if-no-files-found: error
+      - name: Source archive
+        working-directory: villager-defense
+        run: zip -r ../villager-defense-ai-source.zip src build.gradle settings.gradle gradle.properties README.md
+      - uses: actions/upload-artifact@v4
+        with:
+          name: villager-defense-ai-source
+          path: villager-defense-ai-source.zip
+          if-no-files-found: error
