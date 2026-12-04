@@ -3,7 +3,7 @@ import sys
 root=Path(sys.argv[1])
 j=root/'src/main/java/dev/tln/guardian'
 def edit(path,pairs):
- p=root/path if '/' in path else j/path
+ p=j/path if path.endswith('.java') and '/' not in path else root/path
  s=p.read_text()
  for a,b in pairs:
   if a not in s: raise RuntimeError(f'{path}: missing {a[:100]}')
