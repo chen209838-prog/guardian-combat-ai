@@ -73,13 +73,33 @@ jobs:
           assert old in s
           s=s.replace(old,'t instanceof IronGolem iron&&!iron.getPersistentData().getBoolean("villager_defense_ai.temporary_golem")&&iron.isAlive()',1)
           p.write_text(s)
+          # Tune only timing and visual intensity; leave damage, health and healing budget intact.
+          import re
+          for name,group in [('IronSettings.java','iron'),('SnowSettings.java','snow')]:
+              p=root/'src/main/java/dev/tln/guardian'/name
+              s=p.read_text().replace(group+'V5',group+'V8')
+              s=s.replace('"globalCooldownTicks",40,20,200','"globalCooldownTicks",24,12,200')
+              s=s.replace('"normalShotCooldownTicks",20,20,200','"normalShotCooldownTicks",12,10,200')
+              def faster(m):
+                  skill=m.group(1)
+                  value=int(m.group(2))
+                  factor=.75 if skill in ('LAST','ZERO','GUARD','SHIELD') else .60
+                  return m.group(0)[:m.start(2)-m.start(0)]+str(max(20,round(value*factor)))+')'
+              s,n=re.subn(r'skill\(b,Skill\.(\w+),[^;\n]*?,(\d+)\)',faster,s)
+              assert n==8,(name,n)
+              p.write_text(s)
+          p=root/'src/main/java/dev/tln/guardian/Combat.java'
+          s=p.read_text().replace('count,spread,spread,spread,.04','Math.min(64,count*2),spread*1.15,spread*1.15,spread*1.15,.065')
+          s=s.replace('i<12;i++){double a=i*Math.PI/6;','i<20;i++){double a=i*Math.PI/10;')
+          s=s.replace('Math.sin(a)*radius,2,.12,.12,.12,.04','Math.sin(a)*radius,3,.18,.18,.18,.055')
+          p.write_text(s)
           for path in ('build.gradle','src/main/resources/META-INF/neoforge.mods.toml'):
               p=root/path
               s=p.read_text()
               assert '1.0.0-alpha.5' in s
-              p.write_text(s.replace('1.0.0-alpha.5','1.0.0-alpha.7'))
+              p.write_text(s.replace('1.0.0-alpha.5','1.0.0-alpha.8'))
           PY
-          grep -F "version = '1.0.0-alpha.7'" "$PROJECT_DIR/build.gradle"
+          grep -F "version = '1.0.0-alpha.8'" "$PROJECT_DIR/build.gradle"
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -100,6 +120,6 @@ jobs:
         run: gradle --no-daemon build
       - uses: actions/upload-artifact@v4
         with:
-          name: guardian-combat-ai-alpha7
+          name: guardian-combat-ai-alpha8
           path: ${{ env.PROJECT_DIR }}/build/libs/*.jar
           if-no-files-found: error
