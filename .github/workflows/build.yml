@@ -5,6 +5,7 @@ on:
       - 'Guardian-Combat-AI-*.zip'
       - '.github/workflows/build.yml'
       - 'src/**'
+      - 'tools/alpha4_patch.py'
       - 'build.gradle'
       - 'gradle.properties'
       - 'settings.gradle'
@@ -39,6 +40,13 @@ jobs:
             fi
             echo "PROJECT_DIR=$(dirname "${projects[0]}")" >> "$GITHUB_ENV"
           fi
+      - name: Apply alpha.4 source changes
+        shell: bash
+        run: |
+          if grep -Fq "version = '1.0.0-alpha.3'" "$PROJECT_DIR/build.gradle"; then
+            python3 tools/alpha4_patch.py "$PROJECT_DIR"
+          fi
+          grep -F "version = '1.0.0-alpha.4'" "$PROJECT_DIR/build.gradle"
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -46,11 +54,19 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '9.2.1'
+      - name: Run balance checks
+        working-directory: ${{ env.PROJECT_DIR }}
+        run: |
+          mkdir -p /tmp/guardian-tests
+          javac -d /tmp/guardian-tests tests/ParseGuardian.java src/main/java/dev/tln/guardian/{IronBalance,SnowBalance}.java tests/{IronBalanceTest,SnowBalanceTest}.java
+          java -cp /tmp/guardian-tests ParseGuardian $(find src -name '*.java')
+          java -cp /tmp/guardian-tests dev.tln.guardian.IronBalanceTest
+          java -cp /tmp/guardian-tests dev.tln.guardian.SnowBalanceTest
       - name: Compile mod
         working-directory: ${{ env.PROJECT_DIR }}
         run: gradle --no-daemon build
       - uses: actions/upload-artifact@v4
         with:
-          name: guardian-combat-ai
+          name: guardian-combat-ai-alpha4
           path: ${{ env.PROJECT_DIR }}/build/libs/*.jar
           if-no-files-found: error
