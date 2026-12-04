@@ -22,17 +22,23 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '9.2.1'
+      - name: Defense rules regression
+        working-directory: villager-defense
+        run: |
+          mkdir -p /tmp/villager-tests
+          javac -d /tmp/villager-tests src/main/java/dev/tln/villager/DefenseRules.java tests/DefenseRulesTest.java
+          java -cp /tmp/villager-tests dev.tln.villager.DefenseRulesTest
       - name: Compile
         working-directory: villager-defense
         run: gradle --no-daemon build
       - uses: actions/upload-artifact@v4
         with:
-          name: villager-defense-ai-alpha6
+          name: villager-defense-ai-alpha7
           path: villager-defense/build/libs/*.jar
           if-no-files-found: error
       - name: Source archive
         working-directory: villager-defense
-        run: zip -r ../villager-defense-ai-source.zip src build.gradle settings.gradle gradle.properties README.md REVIEW.md
+        run: zip -r ../villager-defense-ai-source.zip src build.gradle settings.gradle gradle.properties README.md REVIEW.md tests
       - uses: actions/upload-artifact@v4
         with:
           name: villager-defense-ai-source
