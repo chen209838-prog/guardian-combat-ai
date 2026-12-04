@@ -59,14 +59,27 @@ jobs:
           old='private static boolean enabled(IronGolem g){return Settings.ENABLED.get()'
           new='private static boolean enabled(IronGolem g){return !g.getPersistentData().getBoolean("villager_defense_ai.temporary_golem")&&Settings.ENABLED.get()'
           assert old in s
-          p.write_text(s.replace(old,new,1))
+          s=s.replace(old,new,1)
+          old='if(!g.isAlive())return;if(!enabled(g)){reset(g);return;}'
+          assert old in s
+          s=s.replace(old,'if(!g.isAlive()||g.getPersistentData().getBoolean("villager_defense_ai.temporary_golem"))return;if(!enabled(g)){reset(g);return;}',1)
+          p.write_text(s)
+          p=root/'src/main/java/dev/tln/guardian/SnowCombat.java'
+          s=p.read_text()
+          old='t instanceof IronGolem&&t.isAlive()'
+          assert old in s
+          s=s.replace(old,'t instanceof IronGolem&&!t.getPersistentData().getBoolean("villager_defense_ai.temporary_golem")&&t.isAlive()',1)
+          old='t instanceof IronGolem iron&&iron.isAlive()'
+          assert old in s
+          s=s.replace(old,'t instanceof IronGolem iron&&!iron.getPersistentData().getBoolean("villager_defense_ai.temporary_golem")&&iron.isAlive()',1)
+          p.write_text(s)
           for path in ('build.gradle','src/main/resources/META-INF/neoforge.mods.toml'):
               p=root/path
               s=p.read_text()
               assert '1.0.0-alpha.5' in s
-              p.write_text(s.replace('1.0.0-alpha.5','1.0.0-alpha.6'))
+              p.write_text(s.replace('1.0.0-alpha.5','1.0.0-alpha.7'))
           PY
-          grep -F "version = '1.0.0-alpha.6'" "$PROJECT_DIR/build.gradle"
+          grep -F "version = '1.0.0-alpha.7'" "$PROJECT_DIR/build.gradle"
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -87,6 +100,6 @@ jobs:
         run: gradle --no-daemon build
       - uses: actions/upload-artifact@v4
         with:
-          name: guardian-combat-ai-alpha6
+          name: guardian-combat-ai-alpha7
           path: ${{ env.PROJECT_DIR }}/build/libs/*.jar
           if-no-files-found: error
