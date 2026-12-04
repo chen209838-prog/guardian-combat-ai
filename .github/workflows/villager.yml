@@ -27,12 +27,12 @@ jobs:
         run: gradle --no-daemon build
       - uses: actions/upload-artifact@v4
         with:
-          name: villager-defense-ai-alpha2
+          name: villager-defense-ai-alpha3
           path: villager-defense/build/libs/*.jar
           if-no-files-found: error
       - name: Source archive
         working-directory: villager-defense
-        run: zip -r ../villager-defense-ai-source.zip src build.gradle settings.gradle gradle.properties README.md
+        run: zip -r ../villager-defense-ai-source.zip src build.gradle settings.gradle gradle.properties README.md REVIEW.md
       - uses: actions/upload-artifact@v4
         with:
           name: villager-defense-ai-source
