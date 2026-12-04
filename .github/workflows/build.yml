@@ -6,6 +6,7 @@ on:
       - '.github/workflows/build.yml'
       - 'src/**'
       - 'tools/alpha4_patch.py'
+      - 'tools/alpha5_patch.py'
       - 'build.gradle'
       - 'gradle.properties'
       - 'settings.gradle'
@@ -40,13 +41,16 @@ jobs:
             fi
             echo "PROJECT_DIR=$(dirname "${projects[0]}")" >> "$GITHUB_ENV"
           fi
-      - name: Apply alpha.4 source changes
+      - name: Apply alpha.4 and alpha.5 source changes
         shell: bash
         run: |
           if grep -Fq "version = '1.0.0-alpha.3'" "$PROJECT_DIR/build.gradle"; then
             python3 tools/alpha4_patch.py "$PROJECT_DIR"
           fi
-          grep -F "version = '1.0.0-alpha.4'" "$PROJECT_DIR/build.gradle"
+          if grep -Fq "version = '1.0.0-alpha.4'" "$PROJECT_DIR/build.gradle"; then
+            python3 tools/alpha5_patch.py "$PROJECT_DIR"
+          fi
+          grep -F "version = '1.0.0-alpha.5'" "$PROJECT_DIR/build.gradle"
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -67,6 +71,6 @@ jobs:
         run: gradle --no-daemon build
       - uses: actions/upload-artifact@v4
         with:
-          name: guardian-combat-ai-alpha4
+          name: guardian-combat-ai-alpha5
           path: ${{ env.PROJECT_DIR }}/build/libs/*.jar
           if-no-files-found: error
