@@ -247,13 +247,36 @@ jobs:
            System.out.println("RangeRules:''')
           p.write_text(s)
           (root/'Y_AXIS_REVIEW.md').write_text('Alpha.11: slam/last/field foot band +/-1.25; burst/dodge +/-1.5; pull/taunt/guard +/-2; zero +/-2.5. Ground ray for slam/last/field, melee vertical overlap and +/-1.5 foot band, charge follows actual slopes with +/-1 contact band, max target delta 2; dodge destination +/-1.5. Wave and snow projectiles retain 3D geometry; no flat ground cap for prison/sniper/volley. 39 pure geometry checks; actual terrain/AI integration not game tested.\\n')
+          # World and local-region particle packet budget, no changes to skill execution.
+          (j/'VisualBudget.java').write_text("package dev.tln.guardian;\nimport java.util.HashMap;\nimport java.util.Map;\nfinal class VisualBudget {\n private static final int WORLD_PACKETS=1024,WORLD_PARTICLES=4096,REGION_PACKETS=256,REGION_PARTICLES=1024;\n private static final class Counter {int packets,particles;}\n private final Map<Long,Counter> regions=new HashMap<>();\n private long tick=Long.MIN_VALUE;private int packets,particles;\n int admit(long now,double x,double z,int requested){\n  if(requested<=0||!Double.isFinite(x)||!Double.isFinite(z))return 0;\n  if(now!=tick){tick=now;packets=particles=0;regions.clear();}\n  if(packets>=WORLD_PACKETS||particles>=WORLD_PARTICLES)return 0;\n  long key=((long)(int)Math.floor(x/64)<<32)|((int)Math.floor(z/64)&0xffffffffL);\n  Counter r=regions.computeIfAbsent(key,k->new Counter());\n  if(r.packets>=REGION_PACKETS||r.particles>=REGION_PARTICLES)return 0;\n  int allowed=Math.min(64,Math.min(requested,Math.min(WORLD_PARTICLES-particles,REGION_PARTICLES-r.particles)));\n  if(allowed<=0)return 0;packets++;particles+=allowed;r.packets++;r.particles+=allowed;return allowed;\n }\n}")
+          (root/'tests/VisualBudgetTest.java').write_text("package dev.tln.guardian;\npublic final class VisualBudgetTest {\n static int n;static void check(boolean b){n++;if(!b)throw new AssertionError(\"visual budget \"+n);}\n public static void main(String[] args){\n  VisualBudget b=new VisualBudget();check(b.admit(1,0,0,100)==64);for(int i=1;i<16;i++)check(b.admit(1,0,0,64)==64);\n  check(b.admit(1,0,0,1)==0);check(b.admit(1,64,0,1)==1);check(b.admit(2,0,0,1)==1);\n  for(int i=1;i<256;i++)check(b.admit(2,0,0,1)==1);check(b.admit(2,0,0,1)==0);\n  check(b.admit(2,-1,0,1)==1);check(b.admit(3,0,0,0)==0);\n  check(b.admit(3,Double.NaN,0,5)==0);\n  for(int r=0;r<4;r++)for(int j=0;j<16;j++)check(b.admit(4,r*64,0,64)==64);\n  check(b.admit(4,256,0,1)==0);check(b.admit(5,256,0,1)==1);\n  System.out.println(\"VisualBudget: \"+n+\" checks passed\");\n }\n}")
+          p=j/'Combat.java'
+          s=p.read_text()
+          swap('    static void particle(ServerLevel','    private static final java.util.Map<ServerLevel,VisualBudget> VISUAL_BUDGETS=new java.util.WeakHashMap<>();\n    static void sendBudgeted(ServerLevel l,ParticleOptions p,double x,double y,double z,int count,double sx,double sy,double sz,double speed){if(!Settings.PARTICLES.get()||l.players().isEmpty())return;int allowed=VISUAL_BUDGETS.computeIfAbsent(l,k->new VisualBudget()).admit(l.getGameTime(),x,z,count);if(allowed>0)l.sendParticles(p,x,y,z,allowed,sx,sy,sz,speed);}\n    static void particle(ServerLevel')
+          swap('l.sendParticles(p,e.getX(),e.getY()+e.getBbHeight()*.5,e.getZ(),','sendBudgeted(l,p,e.getX(),e.getY()+e.getBbHeight()*.5,e.getZ(),')
+          swap('l.sendParticles(p,m.getX()+Math.cos(a)*radius,m.getY()+.35,m.getZ()+Math.sin(a)*radius,','sendBudgeted(l,p,m.getX()+Math.cos(a)*radius,m.getY()+.35,m.getZ()+Math.sin(a)*radius,')
+          p.write_text(s)
+          p=j/'SkillVisuals.java'
+          s=p.read_text()
+          swap('l.sendParticles(p,v.x,v.y,v.z,count,spread,spread,spread,.025);','Combat.sendBudgeted(l,p,v.x,v.y,v.z,count,spread,spread,spread,.025);')
+          p.write_text(s)
+          p=j/'IronCombat.java'
+          s=p.read_text()
+          swap('if(t%10==0&&t<until(g,"guardActive"))','if(Math.floorMod(t+g.getId(),10)==0&&t<until(g,"guardActive"))')
+          p.write_text(s)
+          p=j/'SnowCombat.java'
+          s=p.read_text()
+          swap('if(time%10==0&&time<until(g,"shieldEnd")','if(Math.floorMod(time+g.getId(),10)==0&&time<until(g,"shieldEnd")')
+          swap('if(t.tickCount%10==0&&t.level() instanceof ServerLevel l)','if(Math.floorMod(t.tickCount+t.getId(),10)==0&&t.level() instanceof ServerLevel l)')
+          p.write_text(s)
+          (root/'VISUAL_REVIEW.md').write_text('Alpha.12: per-level tick budgets 1024 particle send calls and 4096 particles, per 64x64 region 256 calls and 1024 particles; clamp each call to 64; skip no-player worlds; stagger persistent guard, shield and cage pulses. Over-budget visual events may be abbreviated; no effect on combat mechanics. In-game FPS still unmeasured.\\n')
           for path in ('build.gradle','src/main/resources/META-INF/neoforge.mods.toml'):
               p=root/path
               s=p.read_text()
               assert '1.0.0-alpha.5' in s
-              p.write_text(s.replace('1.0.0-alpha.5','1.0.0-alpha.11'))
+              p.write_text(s.replace('1.0.0-alpha.5','1.0.0-alpha.12'))
           PY
-          grep -F "version = '1.0.0-alpha.11'" "$PROJECT_DIR/build.gradle"
+          grep -F "version = '1.0.0-alpha.12'" "$PROJECT_DIR/build.gradle"
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -265,16 +288,17 @@ jobs:
         working-directory: ${{ env.PROJECT_DIR }}
         run: |
           mkdir -p /tmp/guardian-tests
-          javac -d /tmp/guardian-tests tests/ParseGuardian.java src/main/java/dev/tln/guardian/{IronBalance,SnowBalance,RangeRules}.java tests/{IronBalanceTest,SnowBalanceTest,RangeRulesTest}.java
+          javac -d /tmp/guardian-tests tests/ParseGuardian.java src/main/java/dev/tln/guardian/{IronBalance,SnowBalance,RangeRules,VisualBudget}.java tests/{IronBalanceTest,SnowBalanceTest,RangeRulesTest,VisualBudgetTest}.java
           java -cp /tmp/guardian-tests ParseGuardian $(find src -name '*.java')
           java -cp /tmp/guardian-tests dev.tln.guardian.IronBalanceTest
           java -cp /tmp/guardian-tests dev.tln.guardian.SnowBalanceTest
           java -cp /tmp/guardian-tests dev.tln.guardian.RangeRulesTest
+          java -cp /tmp/guardian-tests dev.tln.guardian.VisualBudgetTest
       - name: Compile mod
         working-directory: ${{ env.PROJECT_DIR }}
         run: gradle --no-daemon build
       - uses: actions/upload-artifact@v4
         with:
-          name: guardian-combat-ai-alpha11
+          name: guardian-combat-ai-alpha12
           path: ${{ env.PROJECT_DIR }}/build/libs/*.jar
           if-no-files-found: error
