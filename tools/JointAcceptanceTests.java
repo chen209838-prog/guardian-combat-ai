@@ -16,7 +16,7 @@ public final class JointAcceptanceTests {
  public static void guardianCompatibility(GameTestHelper h){
   h.assertTrue(ModList.get().isLoaded("guardian_combat_ai"),"Guardian module must actually be loaded");
   Villager v=VillageGameTests.villager(h,VillagerProfession.NONE);v.setNoAi(true);
-  IronGolem normal=h.spawn(EntityType.IRON_GOLEM,new BlockPos(3,2,3));VillageGameTests.place(h,normal,3,3);normal.setNoAi(true);
+  IronGolem normal=h.spawn(EntityType.IRON_GOLEM,new BlockPos(3,2,3));VillageGameTests.place(h,normal,3,3);normal.setNoAi(false);
   IronGolem temporary=EntityType.IRON_GOLEM.create(h.getLevel());h.assertTrue(temporary!=null,"temporary creation");
   VillageGameTests.place(h,temporary,7,3);temporary.setNoAi(true);temporary.getPersistentData().putBoolean(Defense.TEMP,true);
   temporary.getPersistentData().putLong(Defense.TEMP+".end",h.getLevel().getGameTime()+80);temporary.setHealth(100);
