@@ -33,7 +33,7 @@ jobs:
         run: gradle --no-daemon build
       - uses: actions/upload-artifact@v4
         with:
-          name: villager-defense-ai-alpha12
+          name: villager-defense-ai-alpha13
           path: villager-defense/build/libs/*.jar
           if-no-files-found: error
       - name: Source archive
@@ -44,3 +44,19 @@ jobs:
           name: villager-defense-ai-source
           path: villager-defense-ai-source.zip
           if-no-files-found: error
+
+      - name: Minecraft dedicated GameTest server
+        working-directory: villager-defense
+        timeout-minutes: 12
+        run: |
+          gradle --no-daemon runGameTestServer 2>&1 | tee gametest-output.log
+          test "${PIPESTATUS[0]}" = "0"
+          grep -E 'VDA_BENCH|[Tt]est.*(passed|failed)|All required tests' gametest-output.log || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: villager-alpha13-gametest-log
+          path: |
+            villager-defense/gametest-output.log
+            villager-defense/run/**/logs/latest.log
+          if-no-files-found: ignore
