@@ -1,0 +1,38 @@
+name: Villager extended acceptance
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/villager-acceptance.yml'
+      - 'tools/AcceptanceGameTests.java'
+permissions:
+  contents: read
+jobs:
+  acceptance:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Generate test-only project
+        run: |
+          python3 tools/villager_defense_scaffold.py villager-defense
+          cp tools/AcceptanceGameTests.java villager-defense/src/main/java/dev/tln/villager/
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.2.1'
+      - name: Run extended real server acceptance
+        working-directory: villager-defense
+        timeout-minutes: 12
+        run: |
+          set -o pipefail
+          gradle --no-daemon runGameTestServer 2>&1 | tee extended-acceptance.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: extended-acceptance-log
+          path: villager-defense/extended-acceptance.log
+          if-no-files-found: ignore
