@@ -5,6 +5,7 @@ on:
     paths:
       - '.github/workflows/tln-joint-acceptance.yml'
       - 'tools/JointAcceptanceTests.java'
+      - 'tools/villager_defense_scaffold.py'
 permissions:
   contents: read
   actions: read
