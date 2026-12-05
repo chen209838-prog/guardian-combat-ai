@@ -28,7 +28,6 @@ jobs:
           python3 tools/villager_defense_scaffold.py joint-project
           cd joint-project
           test -f build.gradle
-          sed -i 's/neoforge_version=21.1.172/neoforge_version=21.1.265/' gradle.properties
           mkdir -p libs
           cp ../snapshots/guardian/*.jar libs/
           echo 'dependencies { runtimeOnly files(fileTree("libs") { include "*.jar" }) }' >> build.gradle
