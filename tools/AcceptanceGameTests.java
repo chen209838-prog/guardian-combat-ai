@@ -40,9 +40,9 @@ public final class AcceptanceGameTests {
  }
  @GameTest(template="arena",batch="accept_farmer",timeoutTicks=150)
  public static void farmerDistribution(GameTestHelper h){
-  Villager farmer=VillageGameTests.villager(h,VillagerProfession.FARMER);Villager a=other(h,4,5),b=other(h,5,4);
+  Villager farmer=VillageGameTests.villager(h,VillagerProfession.FARMER);farmer.setVillagerXp(10);Villager a=other(h,4,5),b=other(h,5,4);
   h.runAfterDelay(8,()->{hurtForTest(h,a);hurtForTest(h,b);});
-  h.runAfterDelay(90,()->{h.assertTrue(a.getPersistentData().getBoolean(Defense.ID+".bread"),"first nearby recipient has bread");h.assertTrue(b.getPersistentData().getBoolean(Defense.ID+".bread"),"second nearby recipient has bread");h.succeed();});
+  for(int tick:new int[]{8,20,40,60,89})h.runAfterDelay(tick,()->System.out.println("VDA_FARMER tick="+tick+" profession="+farmer.getVillagerData().getProfession()+" held="+farmer.getMainHandItem()+" aBread="+a.getPersistentData().getBoolean(Defense.ID+".bread")+" bBread="+b.getPersistentData().getBoolean(Defense.ID+".bread")+" aHP="+a.getHealth()+" bHP="+b.getHealth()+" distanceA="+farmer.distanceTo(a)+" distanceB="+farmer.distanceTo(b)+" cd="+farmer.getPersistentData().getLong(Defense.ID+".cd.FOOD")));h.runAfterDelay(90,()->{h.assertTrue(farmer.getVillagerData().getProfession()==VillagerProfession.FARMER,"farmer fixture changed profession");h.assertTrue(a.getPersistentData().getBoolean(Defense.ID+".bread"),"first nearby recipient has bread");h.assertTrue(b.getPersistentData().getBoolean(Defense.ID+".bread"),"second nearby recipient has bread");h.succeed();});
  }
  @GameTest(template="arena",batch="accept_equipment",timeoutTicks=100)
  public static void genuineEquipment(GameTestHelper h){
