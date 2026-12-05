@@ -1,0 +1,83 @@
+name: Villager client model smoke
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'tools/villager_defense_scaffold.py'
+      - '.github/workflows/villager-client-smoke.yml'
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Generate isolated test project
+        run: python3 tools/villager_defense_scaffold.py villager-defense
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.2.1'
+      - name: Inject development-only client probe
+        working-directory: villager-defense
+        run: |
+          mkdir -p src/main/java/dev/tln/villager/client
+          cat > src/main/java/dev/tln/villager/client/ClientSmoke.java <<'JAVA'
+          package dev.tln.villager.client;
+          import dev.tln.villager.Defense;
+          import net.minecraft.client.Minecraft;
+          import net.minecraft.client.gui.screens.TitleScreen;
+          import net.minecraft.client.renderer.entity.VillagerRenderer;
+          import net.minecraft.world.entity.EntityType;
+          import net.neoforged.api.distmarker.Dist;
+          import net.neoforged.bus.api.EventPriority;
+          import net.neoforged.bus.api.SubscribeEvent;
+          import net.neoforged.fml.common.EventBusSubscriber;
+          import net.neoforged.neoforge.client.event.ClientTickEvent;
+          import net.neoforged.neoforge.client.event.EntityRenderersEvent;
+          @EventBusSubscriber(modid=Defense.ID,value=Dist.CLIENT,bus=EventBusSubscriber.Bus.MOD)
+          public final class ClientSmoke {
+           private static boolean ready;
+           @SubscribeEvent(priority=EventPriority.LOWEST)
+           public static void layers(EntityRenderersEvent.AddLayers e){
+            Object r=e.getRenderer(EntityType.VILLAGER);
+            if(!(r instanceof VillagerRenderer v)||!VillagerRig.managedModel(v.getModel()))throw new IllegalStateException("VDA_CLIENT_SMOKE: native rig missing");
+            var body=v.getModel().root().getChild("body");
+            if(!body.getChild(VillagerRig.RIGHT).hasChild(VillagerRig.FORE)||!body.getChild(VillagerRig.LEFT).hasChild(VillagerRig.FORE))throw new IllegalStateException("VDA_CLIENT_SMOKE: missing elbow joint");
+            ready=true;System.out.println("VDA_RIG_READY native arms and held layer registered");
+           }
+           @EventBusSubscriber(modid=Defense.ID,value=Dist.CLIENT)
+           public static final class Tick {
+            @SubscribeEvent public static void tick(ClientTickEvent.Post e){
+             Minecraft mc=Minecraft.getInstance();
+             if(ready&&mc.screen instanceof TitleScreen){
+              System.out.println("VDA_CLIENT_SMOKE_PASS title screen and renderer initialization");mc.stop();
+             }
+            }
+           }
+          }
+          JAVA
+      - name: Start client in virtual display
+        working-directory: villager-defense
+        timeout-minutes: 10
+        env:
+          LIBGL_ALWAYS_SOFTWARE: '1'
+        run: |
+          command -v xvfb-run
+          xvfb-run -a -s '-screen 0 1280x720x24' gradle --no-daemon runClient 2>&1 | tee client-smoke.log
+          test "${PIPESTATUS[0]}" = "0"
+          grep -q 'VDA_RIG_READY' client-smoke.log
+          grep -q 'VDA_CLIENT_SMOKE_PASS' client-smoke.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: villager-client-smoke-log
+          path: |
+            villager-defense/client-smoke.log
+            villager-defense/run/**/logs/latest.log
+            villager-defense/run/**/crash-reports/*.txt
+          if-no-files-found: ignore
