@@ -182,13 +182,78 @@ jobs:
           swap('Math.min(r,2+i*1.5)','r*(i+1)/3')
           p.write_text(s)
           (root/'RANGE_REVIEW.md').write_text('Alpha.10: ground skill center-radius cylinder, vertical foot delta <=2 blocks, LOS; punch and cast target range 3D; wave finite segment half-width 1.5, no behind/end extension, block collision check; charge swept forward segment width 1.4, max travel configured range, no repeated target; snow projectile launch distance limits rechecked at impact and tick even with particles off; target-specific scans for burst/zero/field; taunt ends beyond range/LOS. Visual shapes remain approximations, in-game test required. No damage or cooldown changes.\\n')
+
+          # Y-axis audit: per-skill foot bands; interpolate height along charge contact path.
+          p=j/'RangeRules.java'
+          s=p.read_text()
+          swap(' static boolean withinBudget',''' static boolean slopedSweep(double x,double y,double z,double dx,double dy,double dz,double width,double height){
+  double len=dx*dx+dz*dz;if(len<1e-8)return false;
+  double u=(x*dx+z*dz)/len;if(u<0||u>1)return false;
+  return Math.abs(y-dy*u)<=height&&sphere(x-dx*u,0,z-dz*u,width);
+ }
+ static boolean verticalOverlap(double minA,double maxA,double minB,double maxB,double reach){return reach>=0&&minA<=maxB+reach&&minB<=maxA+reach;}
+ static boolean withinBudget''')
+          p.write_text(s)
+          p=j/'SkillRange.java'
+          s=p.read_text()
+          swap('static final double GROUND_HEIGHT=2, WAVE_WIDTH=1.5, CHARGE_WIDTH=1.4;','static final double GROUND_HEIGHT=2.5, WAVE_WIDTH=1.5, CHARGE_WIDTH=1.4, CHARGE_HEIGHT=1.0;')
+          swap('static boolean ground(Entity origin,Entity target,double r){Vec3 d=target.position().subtract(origin.position());return RangeRules.ground(d.x,d.y,d.z,r,GROUND_HEIGHT);}','''static boolean ground(Entity origin,Entity target,double r,double height){Vec3 d=target.position().subtract(origin.position());return RangeRules.ground(d.x,d.y,d.z,r,height);}
+ static double height(IronSettings.Skill k){return switch(k){case SLAM,LAST->1.25;case PULL,TAUNT,GUARD->2;default->2;};}
+ static double height(SnowSettings.Skill k){return switch(k){case FIELD->1.25;case BURST->1.5;case ZERO->2.5;case DODGE->1.5;default->2;};}
+ static boolean nearMelee(Entity a,Entity b,double r){
+  Vec3 d=b.position().subtract(a.position());return RangeRules.ground(d.x,0,d.z,r,0)&&RangeRules.verticalOverlap(a.getBoundingBox().minY,a.getBoundingBox().maxY,b.getBoundingBox().minY,b.getBoundingBox().maxY,.25)&&Math.abs(d.y)<=1.5;
+ }
+ static boolean chargeTarget(Entity a,Entity b,double r){Vec3 d=b.position().subtract(a.position());return RangeRules.ground(d.x,d.y,d.z,r,2)&&point(a.position(),b.position(),r);}
+ static boolean groundClear(Entity a,Entity b){return clear(a,a.position().add(0,.35,0),b.position().add(0,.35,0));}
+''')
+          swap('return RangeRules.sweep(p.x,p.y,p.z,d.x,d.z,CHARGE_WIDTH,GROUND_HEIGHT);','return RangeRules.slopedSweep(p.x,p.y,p.z,d.x,d.y,d.z,CHARGE_WIDTH,CHARGE_HEIGHT);')
+          p.write_text(s)
+          p=j/'IronCombat.java'
+          s=p.read_text()
+          swap('groundEnemies(IronGolem g,double r)','groundEnemies(IronGolem g,double r,Skill k)')
+          swap('SkillRange.ground(g,t,r)&&g.hasLineOfSight(t)','SkillRange.ground(g,t,r,SkillRange.height(k))&&g.hasLineOfSight(t)&&((k!=SLAM&&k!=LAST)||SkillRange.groundClear(g,t))')
+          for k in ('GUARD','TAUNT','SLAM'):
+              swap('groundEnemies(g,range('+k+'))','groundEnemies(g,range('+k+'),'+k+')')
+          swap('groundEnemies(g,r)','groundEnemies(g,r,k)')
+          swap('SkillRange.ground(g,target,range(PULL))','SkillRange.ground(g,target,range(PULL),SkillRange.height(PULL))')
+          swap('SkillRange.ground(g,m,range(TAUNT))','SkillRange.ground(g,m,range(TAUNT),SkillRange.height(TAUNT))')
+          swap('ready(g,PUNCH)&&visible(g,target,range(PUNCH))','ready(g,PUNCH)&&visible(g,target,range(PUNCH))&&SkillRange.nearMelee(g,target,range(PUNCH))')
+          swap('case PUNCH -> {if(visible(g,target,r))','case PUNCH -> {if(visible(g,target,r)&&SkillRange.nearMelee(g,target,r))')
+          swap('ready(g,CHARGE)&&visible(g,target,range(CHARGE))','ready(g,CHARGE)&&visible(g,target,range(CHARGE))&&SkillRange.chargeTarget(g,target,range(CHARGE))')
+          swap('case CHARGE -> {if(visible(g,target,r)&&','case CHARGE -> {if(visible(g,target,r)&&SkillRange.chargeTarget(g,target,r)&&')
+          swap('!visible(g,target,range(CHARGE))||t>=s.chargeEnd','!visible(g,target,range(CHARGE))||!SkillRange.chargeTarget(g,target,range(CHARGE))||t>=s.chargeEnd')
+          swap('Vec3 motion=to.subtract(from).multiply(1,0,1);Vec3 front=to.add(motion.normalize().scale(Math.min(1.5,Math.max(0,range(CHARGE)-s.chargeDistance))))','Vec3 motion=to.subtract(from).multiply(1,0,1);Vec3 front=to.add(motion.normalize().scale(Math.min(1.5,Math.max(0,range(CHARGE)-s.chargeDistance))))')
+          # Keep contact height on actual slope, rather than interpolate to extended front at same height.
+          swap('SkillRange.sweep(from,front,q)&&g.hasLineOfSight(q)','(SkillRange.sweep(from,to,q)||SkillRange.sweep(to,front,q))&&g.hasLineOfSight(q)')
+          swap('SkillRange.CHARGE_WIDTH,SkillRange.GROUND_HEIGHT,SkillRange.CHARGE_WIDTH','SkillRange.CHARGE_WIDTH,SkillRange.CHARGE_HEIGHT,SkillRange.CHARGE_WIDTH')
+          # Ground skills use actual feet line; wave remains 3D with its centerline.
+          p.write_text(s)
+          p=j/'SnowCombat.java'
+          s=p.read_text()
+          swap('groundEnemies(SnowGolem g,double r)','groundEnemies(SnowGolem g,double r,Skill k)')
+          swap('SkillRange.ground(g,t,r)&&g.hasLineOfSight(t)','SkillRange.ground(g,t,r,SkillRange.height(k))&&g.hasLineOfSight(t)&&(k!=FIELD||SkillRange.groundClear(g,t))')
+          for k in ('FIELD','ZERO','BURST','DODGE'):
+              swap('groundEnemies(g,range('+k+'))','groundEnemies(g,range('+k+'),'+k+')')
+          # Do not apply ground-skill height caps to ranged spells; dodge destination obeys actual 3D radius.
+          swap('if(v==null||!SkillRange.point(g.position(),v,r)||','if(v==null||Math.abs(v.y-g.getY())>1.5||!SkillRange.point(g.position(),v,r)||')
+          p.write_text(s)
+          p=root/'tests/RangeRulesTest.java'
+          s=p.read_text()
+          swap(' System.out.println("RangeRules:', ''' check(RangeRules.ground(0,1.25,0,4,1.25));check(RangeRules.ground(0,-1.25,0,4,1.25));check(!RangeRules.ground(0,1.26,0,4,1.25));check(!RangeRules.ground(0,-1.26,0,4,1.25));
+ check(RangeRules.slopedSweep(2,1,0,4,2,0,1.4,1));check(RangeRules.slopedSweep(2,-1,0,4,-2,0,1.4,1));check(!RangeRules.slopedSweep(2,2.01,0,4,2,0,1.4,1));check(!RangeRules.slopedSweep(2,-2.01,0,4,-2,0,1.4,1));
+ check(RangeRules.slopedSweep(4,2,0,4,2,0,1.4,1));check(!RangeRules.slopedSweep(4,3.01,0,4,2,0,1.4,1));check(!RangeRules.slopedSweep(0,0,0,0,2,0,1.4,1));
+ check(RangeRules.verticalOverlap(0,2.7,2.8,4,.25));check(!RangeRules.verticalOverlap(0,2.7,3,4,.25));check(RangeRules.verticalOverlap(-2,0,-.1,1,.25));
+ check(RangeRules.segment(0,8,0,0,16,0,1.5));check(!RangeRules.segment(0,16.01,0,0,16,0,1.5));check(RangeRules.sphere(0,32,0,32));check(!RangeRules.sphere(0,32.01,0,32));
+ System.out.println("RangeRules:''')
+          p.write_text(s)
+          (root/'Y_AXIS_REVIEW.md').write_text('Alpha.11: slam/last/field foot band +/-1.25; burst/dodge +/-1.5; pull/taunt/guard +/-2; zero +/-2.5. Ground ray for slam/last/field, melee vertical overlap and +/-1.5 foot band, charge follows actual slopes with +/-1 contact band, max target delta 2; dodge destination +/-1.5. Wave and snow projectiles retain 3D geometry; no flat ground cap for prison/sniper/volley. 39 pure geometry checks; actual terrain/AI integration not game tested.\\n')
           for path in ('build.gradle','src/main/resources/META-INF/neoforge.mods.toml'):
               p=root/path
               s=p.read_text()
               assert '1.0.0-alpha.5' in s
-              p.write_text(s.replace('1.0.0-alpha.5','1.0.0-alpha.10'))
+              p.write_text(s.replace('1.0.0-alpha.5','1.0.0-alpha.11'))
           PY
-          grep -F "version = '1.0.0-alpha.10'" "$PROJECT_DIR/build.gradle"
+          grep -F "version = '1.0.0-alpha.11'" "$PROJECT_DIR/build.gradle"
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -210,6 +275,6 @@ jobs:
         run: gradle --no-daemon build
       - uses: actions/upload-artifact@v4
         with:
-          name: guardian-combat-ai-alpha10
+          name: guardian-combat-ai-alpha11
           path: ${{ env.PROJECT_DIR }}/build/libs/*.jar
           if-no-files-found: error
