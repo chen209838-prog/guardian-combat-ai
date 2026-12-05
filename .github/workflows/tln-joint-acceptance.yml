@@ -7,6 +7,7 @@ on:
       - 'tools/JointAcceptanceTests.java'
       - 'tools/AcceptanceGameTests.java'
       - 'tools/DiskLifecycleGameTests.java'
+      - 'tools/CombatStressGameTests.java'
       - 'tools/check_combat_benchmarks.py'
       - 'tools/villager_defense_scaffold.py'
 permissions:
@@ -37,6 +38,7 @@ jobs:
           cp ../tools/JointAcceptanceTests.java src/main/java/dev/tln/villager/
           cp ../tools/AcceptanceGameTests.java src/main/java/dev/tln/villager/
           cp ../tools/DiskLifecycleGameTests.java src/main/java/dev/tln/villager/
+          cp ../tools/CombatStressGameTests.java src/main/java/dev/tln/villager/
           sha256sum libs/*.jar
           echo '2ad80c289251e6c232054161559f7aeff72d59e9f2ad8a7d355a5606aafc5cdb  libs/guardian-combat-ai-neoforge-1.21.1-1.0.0-alpha.12.jar' | sha256sum -c -
       - uses: actions/setup-java@v4
@@ -63,6 +65,7 @@ jobs:
           grep -q 'TLN_JOINT_RESCUE ' joint.log
           grep -q 'TLN_TRADER_HEAL hp=28.0 ' joint.log
           grep -q '^VDA_DISK_RELOADED ' joint.log
+          grep -q '^VDA_STRESS ' joint.log
       - uses: actions/upload-artifact@v4
         if: always()
         with:

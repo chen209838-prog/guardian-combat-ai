@@ -5,6 +5,7 @@ on:
       - 'tools/villager_defense_scaffold.py'
       - 'tools/check_combat_benchmarks.py'
       - 'tools/DiskLifecycleGameTests.java'
+      - 'tools/CombatStressGameTests.java'
       - '.github/workflows/villager.yml'
   workflow_dispatch:
 permissions:
