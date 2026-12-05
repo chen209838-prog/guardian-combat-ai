@@ -3,6 +3,7 @@ on:
   push:
     paths:
       - 'tools/villager_defense_scaffold.py'
+      - 'tools/check_combat_benchmarks.py'
       - '.github/workflows/villager.yml'
   workflow_dispatch:
 permissions:
@@ -13,6 +14,10 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+      - name: Record candidate commit
+        run: |
+          mkdir -p candidate
+          git rev-parse HEAD | tee candidate/COMMIT
       - name: Generate independent project
         run: python3 tools/villager_defense_scaffold.py villager-defense
       - uses: actions/setup-java@v4
@@ -31,32 +36,59 @@ jobs:
       - name: Compile
         working-directory: villager-defense
         run: gradle --no-daemon build
+      - name: Package and verify candidate archives
+        working-directory: villager-defense
+        run: |
+          set -euo pipefail
+          candidate="$GITHUB_WORKSPACE/candidate"
+          exec 3>&1
+          trap 'cat "$candidate/archive-integrity.log" >&3' EXIT
+          exec > "$candidate/archive-integrity.log" 2>&1
+          shopt -s nullglob
+          jars=(build/libs/*.jar)
+          if (( ${#jars[@]} != 1 )); then
+            echo "Expected one candidate JAR, found ${#jars[@]}"
+            exit 1
+          fi
+          cp "${jars[0]}" "$candidate/"
+          zip -qr "$candidate/villager-defense-ai-source.zip" src build.gradle settings.gradle gradle.properties README.md REVIEW.md tests
+          cd "$candidate"
+          jar_name="${jars[0]##*/}"
+          unzip -tq "$jar_name"
+          unzip -tq villager-defense-ai-source.zip
+          sha256sum -- "$jar_name" villager-defense-ai-source.zip > SHA256SUMS.txt
+          sha256sum --check SHA256SUMS.txt
       - uses: actions/upload-artifact@v4
         with:
           name: villager-defense-ai-alpha17
-          path: villager-defense/build/libs/*.jar
+          path: candidate/*.jar
           if-no-files-found: error
-      - name: Source archive
-        working-directory: villager-defense
-        run: zip -r ../villager-defense-ai-source.zip src build.gradle settings.gradle gradle.properties README.md REVIEW.md tests
       - uses: actions/upload-artifact@v4
         with:
           name: villager-defense-ai-source
-          path: villager-defense-ai-source.zip
+          path: candidate/villager-defense-ai-source.zip
           if-no-files-found: error
 
       - name: Minecraft dedicated GameTest server
         working-directory: villager-defense
         timeout-minutes: 12
         run: |
-          gradle --no-daemon runGameTestServer 2>&1 | tee gametest-output.log
-          test "${PIPESTATUS[0]}" = "0"
-          grep -E 'VDA_BENCH|[Tt]est.*(passed|failed)|All required tests' gametest-output.log || true
+          set -o pipefail
+          server_status=0
+          gradle --no-daemon runGameTestServer 2>&1 | tee gametest-output.log || server_status=$?
+          benchmark_status=0
+          python3 ../tools/check_combat_benchmarks.py gametest-output.log 2>&1 | tee benchmark-results.log || benchmark_status=$?
+          if (( server_status != 0 || benchmark_status != 0 )); then exit 1; fi
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: villager-alpha17-gametest-log
           path: |
+            candidate/COMMIT
+            candidate/SHA256SUMS.txt
+            candidate/archive-integrity.log
             villager-defense/gametest-output.log
+            villager-defense/benchmark-results.log
             villager-defense/run/**/logs/latest.log
+            villager-defense/run/**/crash-reports/*.txt
           if-no-files-found: ignore
