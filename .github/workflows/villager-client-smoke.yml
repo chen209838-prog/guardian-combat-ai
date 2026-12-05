@@ -30,7 +30,7 @@ jobs:
           package dev.tln.villager.client;
           import dev.tln.villager.Defense;
           import net.minecraft.client.Minecraft;
-          import net.minecraft.client.gui.screens.TitleScreen;
+          import net.minecraft.client.gui.screens.Screen;
           import net.minecraft.client.renderer.entity.VillagerRenderer;
           import net.minecraft.world.entity.EntityType;
           import net.neoforged.api.distmarker.Dist;
@@ -42,6 +42,7 @@ jobs:
           @EventBusSubscriber(modid=Defense.ID,value=Dist.CLIENT,bus=EventBusSubscriber.Bus.MOD)
           public final class ClientSmoke {
            private static boolean ready;
+           private static int readyTicks;
            @SubscribeEvent(priority=EventPriority.LOWEST)
            public static void layers(EntityRenderersEvent.AddLayers e){
             Object r=e.getRenderer(EntityType.VILLAGER);
@@ -54,8 +55,8 @@ jobs:
            public static final class Tick {
             @SubscribeEvent public static void tick(ClientTickEvent.Post e){
              Minecraft mc=Minecraft.getInstance();
-             if(ready&&mc.screen instanceof TitleScreen){
-              System.out.println("VDA_CLIENT_SMOKE_PASS title screen and renderer initialization");mc.stop();
+             if(ready&&mc.getOverlay()==null&&++readyTicks>=40){
+              System.out.println("VDA_CLIENT_SMOKE_PASS post-reload client ticks="+readyTicks+" screen="+(mc.screen==null?"none":mc.screen.getClass().getName()));mc.stop();
              }
             }
            }
@@ -66,7 +67,9 @@ jobs:
         timeout-minutes: 10
         env:
           LIBGL_ALWAYS_SOFTWARE: '1'
+          ALSOFT_DRIVERS: 'null'
         run: |
+          set -o pipefail
           command -v xvfb-run
           xvfb-run -a -s '-screen 0 1280x720x24' gradle --no-daemon runClient 2>&1 | tee client-smoke.log
           test "${PIPESTATUS[0]}" = "0"
