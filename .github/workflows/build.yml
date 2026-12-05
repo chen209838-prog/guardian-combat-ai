@@ -122,13 +122,70 @@ jobs:
           swap('Combat.particle(l,ball,Combat.blockFx(material),2,.07);','SkillVisuals.shotTrail(l,ball,kind);')
           swap('long time=now(g);if(!Combat.anchor(g))','long time=now(g);if(time%10==0&&time<until(g,"shieldEnd")&&n(g).getDouble(P+"shield")>0)SkillVisuals.shieldPulse(l,g);if(!Combat.anchor(g))')
           p.write_text(s)
+          # Skill shape boundaries and projectile launch budgets.
+          (j/'RangeRules.java').write_text("package dev.tln.guardian;\nfinal class RangeRules {\n private RangeRules(){}\n static boolean sphere(double dx,double dy,double dz,double r){return r>=0&&dx*dx+dy*dy+dz*dz<=r*r+1e-8;}\n static boolean ground(double dx,double dy,double dz,double r,double height){return r>=0&&Math.abs(dy)<=height&&dx*dx+dz*dz<=r*r+1e-8;}\n static boolean segment(double x,double y,double z,double dx,double dy,double dz,double width){\n  double len=dx*dx+dy*dy+dz*dz;if(len<1e-8)return false;double u=(x*dx+y*dy+z*dz)/len;\n  if(u<0||u>1)return false;return sphere(x-dx*u,y-dy*u,z-dz*u,width);\n }\n static boolean sweep(double x,double y,double z,double dx,double dz,double width,double height){\n  return Math.abs(y)<=height&&segment(x,0,z,dx,0,dz,width);\n }\n static boolean withinBudget(double traveled,double next,double range){return traveled>=0&&next>=0&&traveled+next<=range+1e-8;}\n}")
+          (j/'SkillRange.java').write_text("package dev.tln.guardian;\nimport net.minecraft.world.entity.*;\nimport net.minecraft.world.phys.Vec3;\nimport net.minecraft.world.level.ClipContext;\nimport net.minecraft.world.phys.HitResult;\nfinal class SkillRange {\n static final double GROUND_HEIGHT=2, WAVE_WIDTH=1.5, CHARGE_WIDTH=1.4;\n static boolean ground(Entity origin,Entity target,double r){Vec3 d=target.position().subtract(origin.position());return RangeRules.ground(d.x,d.y,d.z,r,GROUND_HEIGHT);}\n static boolean point(Vec3 origin,Vec3 target,double r){Vec3 d=target.subtract(origin);return RangeRules.sphere(d.x,d.y,d.z,r);}\n static boolean segment(Vec3 a,Vec3 b,Vec3 q,double w){Vec3 d=b.subtract(a),p=q.subtract(a);return RangeRules.segment(p.x,p.y,p.z,d.x,d.y,d.z,w);}\n static boolean sweep(Vec3 a,Vec3 b,Entity q){Vec3 d=b.subtract(a),p=q.position().subtract(a);return RangeRules.sweep(p.x,p.y,p.z,d.x,d.z,CHARGE_WIDTH,GROUND_HEIGHT);}\n static Vec3 center(Entity e){return e.position().add(0,e.getBbHeight()*.55,0);}\n static boolean clear(Entity source,Vec3 a,Vec3 b){return source.level().clip(new ClipContext(a,b,ClipContext.Block.COLLIDER,ClipContext.Fluid.NONE,source)).getType()==HitResult.Type.MISS;}\n}")
+          (root/'tests/RangeRulesTest.java').write_text("package dev.tln.guardian;\npublic final class RangeRulesTest {\n static int n;static void check(boolean yes){n++;if(!yes)throw new AssertionError(\"range test \"+n);}\n public static void main(String[] a){\n check(RangeRules.sphere(3,4,0,5));check(!RangeRules.sphere(3,4.01,0,5));\n check(RangeRules.ground(4,2,0,4,2));check(!RangeRules.ground(4.01,0,0,4,2));check(!RangeRules.ground(0,2.01,0,4,2));check(!RangeRules.ground(3,0,3,4,2));\n check(RangeRules.segment(20,0,0,20,0,0,1.5));check(!RangeRules.segment(20.01,0,0,20,0,0,1.5));check(!RangeRules.segment(-.1,0,0,20,0,0,1.5));\n check(RangeRules.segment(10,0,1.5,20,0,0,1.5));check(!RangeRules.segment(10,0,1.51,20,0,0,1.5));check(!RangeRules.segment(0,0,0,0,0,0,1.5));\n check(RangeRules.sweep(1,2,1.4,2,0,1.4,2));check(!RangeRules.sweep(1,2.1,0,2,0,1.4,2));check(!RangeRules.sweep(-.1,0,0,2,0,1.4,2));check(!RangeRules.sweep(2.1,0,0,2,0,1.4,2));\n check(RangeRules.withinBudget(19,1,20));check(!RangeRules.withinBudget(19,1.01,20));\n check(RangeRules.sphere(32,0,0,32));check(!RangeRules.sphere(32.01,0,0,32));check(!RangeRules.ground(0,3,0,12,2));\n System.out.println(\"RangeRules: \"+n+\" checks passed\");\n }\n}")
+          p=j/'IronCombat.java'
+          s=p.read_text()
+          swap('Vec3 lastPos;','Vec3 lastPos, chargePrevious; double chargeDistance;')
+          swap('private static boolean visible(IronGolem g,LivingEntity t,double r){return valid(g,t)&&g.distanceToSqr(t)<=sq(r)&&g.hasLineOfSight(t);}','private static boolean visible(IronGolem g,LivingEntity t,double r){return valid(g,t)&&SkillRange.point(g.position(),t.position(),r)&&g.hasLineOfSight(t);}')
+          swap('private static LivingEntity entity(ServerLevel l,UUID u)', 'private static List<LivingEntity> groundEnemies(IronGolem g,double r){return g.level().getEntitiesOfClass(LivingEntity.class,g.getBoundingBox().inflate(r,SkillRange.GROUND_HEIGHT,r),t->valid(g,t)&&SkillRange.ground(g,t,r)&&g.hasLineOfSight(t)).stream().sorted(Comparator.comparingDouble(g::distanceToSqr)).limit(Settings.MAX_TARGETS.get()).toList();}\n    private static LivingEntity entity(ServerLevel l,UUID u)')
+          swap('visible(g,target,range(GUARD))||!enemies(g,range(GUARD)).isEmpty()','!groundEnemies(g,range(GUARD)).isEmpty()')
+          swap('enemies(g,range(TAUNT)).stream()','groundEnemies(g,range(TAUNT)).stream()')
+          swap('enemies(g,range(SLAM)).size()','groundEnemies(g,range(SLAM)).size()')
+          swap('visible(g,target,range(PULL))&&control(target)','valid(g,target)&&SkillRange.ground(g,target,range(PULL))&&g.hasLineOfSight(target)&&control(target)')
+          swap('case SLAM -> {for(var e:enemies(g,r))','case SLAM -> {for(var e:groundEnemies(g,r))')
+          swap('case PULL -> {for(var e:enemies(g,r))','case PULL -> {for(var e:groundEnemies(g,r))')
+          swap('case TAUNT -> {for(var e:enemies(g,r))','case TAUNT -> {for(var e:groundEnemies(g,r))')
+          swap('for(var e:enemies(g,r))hit(g,e,k,60,1,1.4,.35)','for(var e:groundEnemies(g,r))hit(g,e,k,60,1,1.4,.35)')
+          swap('s.lastPos=g.position();s.charged.clear();','s.lastPos=g.position();s.chargePrevious=g.position();s.chargeDistance=0;s.charged.clear();')
+          swap('visible(g,target,range(CHARGE)+4)','visible(g,target,range(CHARGE))')
+          swap('for(var e:enemies(g,2.8))if(s.charged.add(e.getUUID()))hit(g,e,CHARGE,40,0,1.1,0);','Vec3 from=s.chargePrevious==null?g.position():s.chargePrevious,to=g.position();double step=from.distanceTo(to);if(!RangeRules.withinBudget(s.chargeDistance,step,range(CHARGE))){finishCharge(g,s);return;}s.chargeDistance+=step;s.chargePrevious=to;for(var e:l.getEntitiesOfClass(LivingEntity.class,new net.minecraft.world.phys.AABB(from,to).inflate(SkillRange.CHARGE_WIDTH,SkillRange.GROUND_HEIGHT,SkillRange.CHARGE_WIDTH),q->valid(g,q)&&SkillRange.sweep(from,to,q)&&g.hasLineOfSight(q)&&SkillRange.clear(g,from.add(0,.8,0),SkillRange.center(q)))){if(s.charged.size()>=Settings.MAX_TARGETS.get())break;if(s.charged.add(e.getUUID()))hit(g,e,CHARGE,40,0,1.1,0);}')
+          swap('s.chargeTarget=null;s.charged.clear();','s.chargeTarget=null;s.chargePrevious=null;s.chargeDistance=0;s.charged.clear();')
+          swap('Vec3 start=g.getEyePosition(),end=target.getEyePosition(),d=end.subtract(start);double len=d.lengthSqr();for(var e:enemies(g,r)){Vec3 q=e.getEyePosition().subtract(start);double u=q.dot(d)/Math.max(.001,len);if(u>=0&&u<=1.08&&q.subtract(d.scale(u)).lengthSqr()<=sq(1.5))hit(g,e,k,80,1,0,0);}','Vec3 start=SkillRange.center(g),end=SkillRange.center(target);if(SkillRange.point(start,end,r)&&SkillRange.clear(g,start,end))for(var e:enemies(g,r)){if(SkillRange.segment(start,end,SkillRange.center(e),SkillRange.WAVE_WIDTH)&&SkillRange.clear(g,start,SkillRange.center(e)))hit(g,e,k,80,1,0,0);}')
+          swap('Skill k=c.skill();if(!IronSettings.SKILLS.get(k).enabled().get())return;LivingEntity target=entity(l,c.target());double r=range(k);','Skill k=c.skill();if(!IronSettings.SKILLS.get(k).enabled().get())return;LivingEntity target=entity(l,c.target());double r=range(k);if((k==PUNCH||k==CHARGE||k==WAVE)&&!visible(g,target,r))return;if(k==WAVE&&(!SkillRange.point(SkillRange.center(g),SkillRange.center(target),r)||!SkillRange.clear(g,SkillRange.center(g),SkillRange.center(target))))return;')
+          swap('ready(g,WAVE)&&visible(g,target,range(WAVE))','ready(g,WAVE)&&visible(g,target,range(WAVE))&&SkillRange.point(SkillRange.center(g),SkillRange.center(target),range(WAVE))&&SkillRange.clear(g,SkillRange.center(g),SkillRange.center(target))')
+          swap('!valid(g,m)||l.getGameTime()>=a.end()','!valid(g,m)||!SkillRange.ground(g,m,range(TAUNT))||!g.hasLineOfSight(m)||l.getGameTime()>=a.end()')
+          p.write_text(s)
+          p=j/'SnowCombat.java'
+          s=p.read_text()
+          swap('private static State state(SnowGolem g)', 'private static List<LivingEntity> groundEnemies(SnowGolem g,double r){return g.level().getEntitiesOfClass(LivingEntity.class,g.getBoundingBox().inflate(r,SkillRange.GROUND_HEIGHT,r),t->valid(g,t)&&SkillRange.ground(g,t,r)&&g.hasLineOfSight(t)).stream().sorted(Comparator.comparingDouble(g::distanceToSqr)).limit(Settings.MAX_TARGETS.get()).toList();}\n    private static State state(SnowGolem g)')
+          for k in ('FIELD','ZERO','BURST'):
+              swap('enemies(g,range('+k+'))','groundEnemies(g,range('+k+'))')
+          swap('<=.3&&near!=null&&ready(g,ZERO)','<=.3&&ready(g,ZERO)&&!groundEnemies(g,range(ZERO)).isEmpty()')
+          swap('near!=null&&visible(g,near,range(BURST))&&ready(g,BURST)','ready(g,BURST)&&!groundEnemies(g,range(BURST)).isEmpty()')
+          swap('near!=null&&g.distanceToSqr(near)<=sq(6)&&SnowSettings.MOVEMENT.get()','near!=null&&SkillRange.ground(g,near,range(DODGE))&&SnowSettings.MOVEMENT.get()')
+          swap('Math.max(2,(int)range(DODGE))','(int)Math.floor(range(DODGE))')
+          swap('Vec3 v=LandRandomPos.getPosAway(g,r,3,t.position());if(v==null||','if(r<1)return false;Vec3 v=LandRandomPos.getPosAway(g,r,3,t.position());if(v==null||!SkillRange.point(g.position(),v,r)||')
+          swap('use(g,l,PRISON);freeze(g,t,30);','use(g,l,PRISON,t);freeze(g,t,30);')
+          swap('use(g,l,DODGE);','use(g,l,DODGE,near);')
+          swap('private static void use(SnowGolem g,ServerLevel l,Skill k){','private static void use(SnowGolem g,ServerLevel l,Skill k){use(g,l,k,g.getTarget());}\n    private static void use(SnowGolem g,ServerLevel l,Skill k,LivingEntity visualTarget){')
+          swap('SkillVisuals.snowCast(l,g,k,g.getTarget(),range(k));','SkillVisuals.snowCast(l,g,k,visualTarget,range(k));if(k==DODGE&&state(g).retreat!=null)SkillVisuals.dodgePath(l,g,state(g).retreat);')
+          swap('if(!g.hasLineOfSight(t))return;\n        Snowball b=new Snowball(l,g);n(b).putString(P+"shot",kind);','if(!g.hasLineOfSight(t))return;\n        Snowball b=new Snowball(l,g);double r=shotRange(kind);if(!SkillRange.point(b.position(),SkillRange.center(t),r)||!SkillRange.clear(g,b.position(),SkillRange.center(t)))return;n(b).putString(P+"shot",kind);n(b).putDouble(P+"originX",b.getX());n(b).putDouble(P+"originY",b.getY());n(b).putDouble(P+"originZ",b.getZ());n(b).putDouble(P+"shotRange",r);')
+          swap('    private static void fire(SnowGolem','    private static double shotRange(String kind){return switch(kind){case "sniper"->range(SNIPER);case "volley"->range(VOLLEY);case "heal"->SnowSettings.HEAL_RANGE.get();default->SnowSettings.RANGE.get();};}\n    private static boolean shotWithin(Snowball b,Vec3 point){return !n(b).contains(P+"shotRange")||SkillRange.point(new Vec3(n(b).getDouble(P+"originX"),n(b).getDouble(P+"originY"),n(b).getDouble(P+"originZ")),point,Math.min(n(b).getDouble(P+"shotRange"),shotRange(n(b).getString(P+"shot"))));}\n    private static void fire(SnowGolem')
+          swap('if(!Settings.PARTICLES.get()||ball.tickCount%3!=0||!(ball.getOwner() instanceof SnowGolem g)||!enabled(g))return;','if(!(ball.getOwner() instanceof SnowGolem g)||!enabled(g))return;if(!shotWithin(ball,ball.position())){ball.discard();return;}if(!Settings.PARTICLES.get()||ball.tickCount%3!=0)return;')
+          swap('String kind=n(ball).getString(P+"shot");boolean special=','String kind=n(ball).getString(P+"shot");if(!kind.isEmpty()&&(!shotWithin(ball,event.getRayTraceResult().getLocation())||(!n(ball).contains(P+"shotRange")&&!SkillRange.point(g.position(),t.position(),shotRange(kind))))){consume(event,l,ball);return;}boolean special=')
+          swap('if(enabled(g)&&SnowSettings.HEAL_ENABLED.get()&&!special&&t instanceof IronGolem','if(enabled(g)&&SnowSettings.HEAL_ENABLED.get()&&!special&&t instanceof IronGolem')
+          p.write_text(s)
+          p=j/'SkillVisuals.java'
+          s=p.read_text()
+          swap('Vec3 end=center(t),start=center(g);','Vec3 end=SkillRange.center(t),start=SkillRange.center(g);')
+          swap('side.scale(i*.6)','side.scale(i*SkillRange.WAVE_WIDTH)')
+          swap('arc(l,p,end,d,1.2);','ring(l,p,end,.3,8);')
+          swap('Vec3 back=d.scale(-3);line(l,p,o,o.add(back),12);','')
+          swap(' static void cage(ServerLevel',' static void dodgePath(ServerLevel l,Mob g,Vec3 end){if(Settings.PARTICLES.get())line(l,Combat.blockFx(Blocks.SNOW_BLOCK),g.position().add(0,.14,0),end.add(0,.14,0),12);}\n static void cage(ServerLevel')
+          swap('r=Math.min(r,32);','r=Math.max(0,r);')
+          swap('Math.min(r,2+i*1.5)','r*(i+1)/3')
+          p.write_text(s)
+          (root/'RANGE_REVIEW.md').write_text('Alpha.10: ground skill center-radius cylinder, vertical foot delta <=2 blocks, LOS; punch and cast target range 3D; wave finite segment half-width 1.5, no behind/end extension, block collision check; charge swept forward segment width 1.4, max travel configured range, no repeated target; snow projectile launch distance limits rechecked at impact and tick even with particles off; target-specific scans for burst/zero/field; taunt ends beyond range/LOS. Visual shapes remain approximations, in-game test required. No damage or cooldown changes.\\n')
           for path in ('build.gradle','src/main/resources/META-INF/neoforge.mods.toml'):
               p=root/path
               s=p.read_text()
               assert '1.0.0-alpha.5' in s
-              p.write_text(s.replace('1.0.0-alpha.5','1.0.0-alpha.9'))
+              p.write_text(s.replace('1.0.0-alpha.5','1.0.0-alpha.10'))
           PY
-          grep -F "version = '1.0.0-alpha.9'" "$PROJECT_DIR/build.gradle"
+          grep -F "version = '1.0.0-alpha.10'" "$PROJECT_DIR/build.gradle"
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -140,15 +197,16 @@ jobs:
         working-directory: ${{ env.PROJECT_DIR }}
         run: |
           mkdir -p /tmp/guardian-tests
-          javac -d /tmp/guardian-tests tests/ParseGuardian.java src/main/java/dev/tln/guardian/{IronBalance,SnowBalance}.java tests/{IronBalanceTest,SnowBalanceTest}.java
+          javac -d /tmp/guardian-tests tests/ParseGuardian.java src/main/java/dev/tln/guardian/{IronBalance,SnowBalance,RangeRules}.java tests/{IronBalanceTest,SnowBalanceTest,RangeRulesTest}.java
           java -cp /tmp/guardian-tests ParseGuardian $(find src -name '*.java')
           java -cp /tmp/guardian-tests dev.tln.guardian.IronBalanceTest
           java -cp /tmp/guardian-tests dev.tln.guardian.SnowBalanceTest
+          java -cp /tmp/guardian-tests dev.tln.guardian.RangeRulesTest
       - name: Compile mod
         working-directory: ${{ env.PROJECT_DIR }}
         run: gradle --no-daemon build
       - uses: actions/upload-artifact@v4
         with:
-          name: guardian-combat-ai-alpha9
+          name: guardian-combat-ai-alpha10
           path: ${{ env.PROJECT_DIR }}/build/libs/*.jar
           if-no-files-found: error
