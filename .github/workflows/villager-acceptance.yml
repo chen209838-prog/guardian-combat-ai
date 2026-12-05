@@ -5,6 +5,8 @@ on:
     paths:
       - '.github/workflows/villager-acceptance.yml'
       - 'tools/AcceptanceGameTests.java'
+      - 'tools/DiskLifecycleGameTests.java'
+      - 'tools/villager_defense_scaffold.py'
 permissions:
   contents: read
 jobs:
@@ -17,6 +19,7 @@ jobs:
         run: |
           python3 tools/villager_defense_scaffold.py villager-defense
           cp tools/AcceptanceGameTests.java villager-defense/src/main/java/dev/tln/villager/
+          cp tools/DiskLifecycleGameTests.java villager-defense/src/main/java/dev/tln/villager/
       - uses: actions/setup-java@v4
         with:
           distribution: temurin

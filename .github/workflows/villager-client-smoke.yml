@@ -4,6 +4,7 @@ on:
   push:
     paths:
       - 'tools/ClientGameplayProbe.java'
+      - 'tools/DiskLifecycleGameTests.java'
       - 'tools/villager_defense_scaffold.py'
       - '.github/workflows/villager-client-smoke.yml'
 permissions:

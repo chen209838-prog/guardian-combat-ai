@@ -4,6 +4,7 @@ on:
     paths:
       - 'tools/villager_defense_scaffold.py'
       - 'tools/check_combat_benchmarks.py'
+      - 'tools/DiskLifecycleGameTests.java'
       - '.github/workflows/villager.yml'
   workflow_dispatch:
 permissions:
