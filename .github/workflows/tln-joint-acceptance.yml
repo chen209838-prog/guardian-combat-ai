@@ -17,7 +17,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: villager-defense-ai-source
-          run-id: 47470716301
+          run-id: 47534160840
           github-token: ${{ github.token }}
           path: snapshots/villager
       - uses: actions/download-artifact@v4
@@ -29,6 +29,8 @@ jobs:
       - name: Prepare exact candidate snapshot and joint test
         run: |
           mkdir -p joint-project
+          unzip -t snapshots/villager/villager-defense-ai-source.zip
+          sha256sum snapshots/villager/villager-defense-ai-source.zip
           unzip -q snapshots/villager/villager-defense-ai-source.zip -d joint-project
           cd joint-project
           test -f build.gradle
@@ -54,6 +56,11 @@ jobs:
           set -o pipefail
           gradle --no-daemon runGameTestServer 2>&1 | tee joint.log
           grep -q 'TLN_JOINT normal=150.0 temporary=20.0 snow=20.0 villager=40.0' joint.log
+          grep -q 'TLN_JOINT_IRON ' joint.log
+          grep -q 'TLN_JOINT_SNOW ' joint.log
+          grep -q 'TLN_JOINT_BATTLE ' joint.log
+          grep -q 'TLN_JOINT_RESCUE ' joint.log
+          if grep -Eq '[1-9][0-9]* optional tests failed' joint.log; then echo 'Optional combat benchmarks are release blockers'; exit 1; fi
       - uses: actions/upload-artifact@v4
         if: always()
         with:
