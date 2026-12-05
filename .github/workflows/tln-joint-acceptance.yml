@@ -1,0 +1,62 @@
+name: TLN two-mod integration acceptance
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/tln-joint-acceptance.yml'
+      - 'tools/JointAcceptanceTests.java'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  joint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: villager-defense-ai-source
+          run-id: 47470716301
+          github-token: ${{ github.token }}
+          path: snapshots/villager
+      - uses: actions/download-artifact@v4
+        with:
+          name: guardian-combat-ai-alpha12
+          run-id: 47470166340
+          github-token: ${{ github.token }}
+          path: snapshots/guardian
+      - name: Prepare exact candidate snapshot and joint test
+        run: |
+          mkdir -p joint-project
+          unzip -q snapshots/villager/villager-defense-ai-source.zip -d joint-project
+          cd joint-project
+          test -f build.gradle
+          sed -i 's/neoforge_version=21.1.172/neoforge_version=21.1.265/' gradle.properties
+          mkdir -p libs
+          cp ../snapshots/guardian/*.jar libs/
+          echo 'dependencies { runtimeOnly files(fileTree("libs") { include "*.jar" }) }' >> build.gradle
+          cp ../tools/JointAcceptanceTests.java src/main/java/dev/tln/villager/
+          cp ../tools/AcceptanceGameTests.java src/main/java/dev/tln/villager/
+          sha256sum libs/*.jar
+          echo '2ad80c289251e6c232054161559f7aeff72d59e9f2ad8a7d355a5606aafc5cdb  libs/guardian-combat-ai-neoforge-1.21.1-1.0.0-alpha.12.jar' | sha256sum -c -
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.2.1'
+      - name: Actual two-mod server
+        working-directory: joint-project
+        timeout-minutes: 15
+        run: |
+          set -o pipefail
+          gradle --no-daemon runGameTestServer 2>&1 | tee joint.log
+          grep -q 'TLN_JOINT normal=150.0 temporary=20.0 snow=20.0 villager=40.0' joint.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tln-joint-acceptance-log
+          path: joint-project/joint.log
+          if-no-files-found: ignore
