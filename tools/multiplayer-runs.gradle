@@ -1,0 +1,19 @@
+neoForge {
+    runs {
+        client {
+            gameDirectory = project.file('run/host')
+            programArguments.addAll(['--username', 'TlnHost'])
+            systemProperty 'tln.multiplayer.role', 'host'
+            systemProperty 'tln.multiplayer.exchange', project.file('run/exchange').absolutePath
+            jvmArgument '-Xmx1500m'
+        }
+        observer {
+            client()
+            gameDirectory = project.file('run/observer')
+            programArguments.addAll(['--username', 'TlnObserver'])
+            systemProperty 'tln.multiplayer.role', 'observer'
+            systemProperty 'tln.multiplayer.exchange', project.file('run/exchange').absolutePath
+            jvmArgument '-Xmx1500m'
+        }
+    }
+}

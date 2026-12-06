@@ -1,0 +1,66 @@
+name: Villager multiplayer acceptance
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/villager-multiplayer.yml'
+      - 'tools/MultiplayerProbe.java'
+      - 'tools/multiplayer-runs.gradle'
+      - 'tools/villager_defense_scaffold.py'
+permissions:
+  contents: read
+jobs:
+  multiplayer:
+    runs-on: ubuntu-latest
+    timeout-minutes: 16
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.2.1'
+      - name: Prepare two client profiles
+        run: |
+          python3 tools/villager_defense_scaffold.py multiplayer
+          cp tools/MultiplayerProbe.java multiplayer/src/main/java/dev/tln/villager/
+          cp tools/multiplayer-runs.gradle multiplayer/
+          cd multiplayer
+          mkdir -p run/exchange
+          git rev-parse HEAD > run/exchange/COMMIT
+          echo "apply from: 'multiplayer-runs.gradle'" >> build.gradle
+          gradle --no-daemon classes prepareClientRun prepareObserverRun
+      - name: Run the host and observer with a real loopback connection
+        working-directory: multiplayer
+        timeout-minutes: 10
+        env:
+          LIBGL_ALWAYS_SOFTWARE: '1'
+          ALSOFT_DRIVERS: 'null'
+        run: |
+          command -v xvfb-run
+          timeout --kill-after=20s 420s xvfb-run -a -s '-screen 0 960x540x24' gradle --offline --no-daemon runClient > host.log 2>&1 &
+          host=$!
+          timeout --kill-after=20s 420s xvfb-run -a -s '-screen 0 960x540x24' gradle --offline --no-daemon runObserver > observer.log 2>&1 &
+          observer=$!
+          host_status=0
+          observer_status=0
+          wait "$host" || host_status=$?
+          wait "$observer" || observer_status=$?
+          grep -E 'VDA_MULTIPLAYER|Exception' host.log observer.log || true
+          (( host_status == 0 && observer_status == 0 ))
+          test -s run/exchange/server-hit
+          grep -q 'VDA_MULTIPLAYER_PASS role=host ' host.log
+          grep -q 'VDA_MULTIPLAYER_PASS role=observer ' observer.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: villager-multiplayer-${{ github.sha }}
+          path: |
+            multiplayer/host.log
+            multiplayer/observer.log
+            multiplayer/run/exchange/*
+            multiplayer/run/**/logs/latest.log
+            multiplayer/run/**/crash-reports/*.txt
+          if-no-files-found: ignore
