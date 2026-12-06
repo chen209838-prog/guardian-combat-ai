@@ -4,6 +4,10 @@ on:
   push:
     paths:
       - '.github/workflows/tln-joint-acceptance.yml'
+      - 'Guardian-Combat-AI-*.zip'
+      - 'tools/alpha4_patch.py'
+      - 'tools/alpha5_patch.py'
+      - 'tools/prepare_guardian.py'
       - 'tools/JointAcceptanceTests.java'
       - 'tools/AcceptanceGameTests.java'
       - 'tools/DiskLifecycleGameTests.java'
@@ -13,36 +17,12 @@ on:
       - 'tools/villager_defense_scaffold.py'
 permissions:
   contents: read
-  actions: read
 jobs:
   joint:
     runs-on: ubuntu-latest
-    timeout-minutes: 18
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with:
-          name: guardian-combat-ai-alpha12
-          run-id: 47470166340
-          github-token: ${{ github.token }}
-          path: snapshots/guardian
-      - name: Prepare exact candidate snapshot and joint test
-        run: |
-          sha256sum tools/villager_defense_scaffold.py
-          python3 tools/villager_defense_scaffold.py joint-project
-          git rev-parse HEAD | tee joint-project/COMMIT
-          cd joint-project
-          test -f build.gradle
-          mkdir -p libs
-          cp ../snapshots/guardian/*.jar libs/
-          echo 'dependencies { runtimeOnly files(fileTree("libs") { include "*.jar" }) }' >> build.gradle
-          cp ../tools/JointAcceptanceTests.java src/main/java/dev/tln/villager/
-          cp ../tools/AcceptanceGameTests.java src/main/java/dev/tln/villager/
-          cp ../tools/DiskLifecycleGameTests.java src/main/java/dev/tln/villager/
-          cp ../tools/CombatStressGameTests.java src/main/java/dev/tln/villager/
-          cp ../tools/FletcherPhaseGameTests.java src/main/java/dev/tln/villager/
-          sha256sum libs/*.jar
-          echo '2ad80c289251e6c232054161559f7aeff72d59e9f2ad8a7d355a5606aafc5cdb  libs/guardian-combat-ai-neoforge-1.21.1-1.0.0-alpha.12.jar' | sha256sum -c -
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -50,6 +30,30 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '9.2.1'
+      - name: Prepare exact candidate snapshot and joint test
+        run: |
+          sha256sum tools/villager_defense_scaffold.py
+          python3 tools/villager_defense_scaffold.py joint-project
+          git rev-parse HEAD | tee joint-project/COMMIT
+          cd joint-project
+          test -f build.gradle
+          echo 'dependencies { runtimeOnly files(fileTree("libs") { include "*.jar" }) }' >> build.gradle
+          cp ../tools/JointAcceptanceTests.java src/main/java/dev/tln/villager/
+          cp ../tools/AcceptanceGameTests.java src/main/java/dev/tln/villager/
+          cp ../tools/DiskLifecycleGameTests.java src/main/java/dev/tln/villager/
+          cp ../tools/CombatStressGameTests.java src/main/java/dev/tln/villager/
+          cp ../tools/FletcherPhaseGameTests.java src/main/java/dev/tln/villager/
+      - name: Build the Guardian companion from this commit
+        run: |
+          set -o pipefail
+          guardian_source=$(python3 tools/prepare_guardian.py guardian-source)
+          gradle --no-daemon -p "$guardian_source" build 2>&1 | tee joint-project/guardian-build.log
+          shopt -s nullglob
+          jars=("$guardian_source"/build/libs/*.jar)
+          if (( ${#jars[@]} != 1 )); then echo 'Expected exactly one Guardian JAR'; exit 1; fi
+          mkdir -p joint-project/libs
+          cp "${jars[0]}" joint-project/libs/
+          (cd joint-project; sha256sum libs/*.jar | tee GUARDIAN-SHA256SUMS.txt)
       - name: Actual two-mod server
         working-directory: joint-project
         timeout-minutes: 15
@@ -75,6 +79,8 @@ jobs:
           name: tln-joint-acceptance-log
           path: |
             joint-project/COMMIT
+            joint-project/GUARDIAN-SHA256SUMS.txt
+            joint-project/guardian-build.log
             joint-project/joint.log
             joint-project/benchmark-results.log
             joint-project/run/**/logs/latest.log
