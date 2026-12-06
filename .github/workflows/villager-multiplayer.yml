@@ -40,9 +40,10 @@ jobs:
           ALSOFT_DRIVERS: 'null'
         run: |
           command -v xvfb-run
-          timeout --kill-after=20s 420s xvfb-run -a -s '-screen 0 960x540x24' gradle --offline --no-daemon runClient > host.log 2>&1 &
+          prepared=(-x compileJava -x processResources -x createMinecraftArtifacts -x downloadAssets)
+          timeout --kill-after=20s 420s xvfb-run -a -s '-screen 0 960x540x24' gradle --offline --no-daemon runClient "${prepared[@]}" > host.log 2>&1 &
           host=$!
-          timeout --kill-after=20s 420s xvfb-run -a -s '-screen 0 960x540x24' gradle --offline --no-daemon runObserver > observer.log 2>&1 &
+          timeout --kill-after=20s 420s xvfb-run -a -s '-screen 0 960x540x24' gradle --offline --no-daemon runObserver "${prepared[@]}" > observer.log 2>&1 &
           observer=$!
           host_status=0
           observer_status=0

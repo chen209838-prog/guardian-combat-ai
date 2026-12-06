@@ -14,8 +14,10 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.Difficulty;
+import net.minecraft.world.damagesource.CombatRules;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.animal.horse.TraderLlama;
 import net.minecraft.world.entity.monster.Zombie;
 import net.minecraft.world.entity.npc.WanderingTrader;
@@ -110,8 +112,8 @@ public final class MultiplayerProbe {
                 p -> p.getOwner() == llama);
         if (projectiles.size() > 1) throw new IllegalStateException("Client observed duplicate spit from the active llama");
         sawProjectile |= projectiles.size() == 1;
-        if (sawProjectile && zombie.getHealth() == 14 && present("server-hit")) {
-            markOnce(ROLE + "-pass", "owner=" + leash.getId() + " one owned projectile; targetHP=14.0");
+        if (sawProjectile && present("server-hit") && Math.abs(zombie.getHealth() - Float.parseFloat(read("server-hit"))) < .001f) {
+            markOnce(ROLE + "-pass", "owner=" + leash.getId() + " one owned projectile; targetHP=" + zombie.getHealth());
         }
     }
 
@@ -136,11 +138,18 @@ public final class MultiplayerProbe {
             stage = 3;
         } else if (stage == 3 && fixture.zombie().getHealth() < 20) {
             var source = fixture.zombie().getLastDamageSource();
-            if (fixture.zombie().getHealth() != 14 || source == null || source.getEntity() != fixture.llama()
-                    || !(source.getDirectEntity() instanceof LlamaSpit)) {
-                throw new IllegalStateException("Unexpected damage in multiplayer: " + fixture.zombie().getHealth());
+            if (source == null || source.getEntity() != fixture.llama() || !(source.getDirectEntity() instanceof LlamaSpit)) {
+                throw new IllegalStateException("Unexpected damage source in multiplayer: " + source);
             }
-            mark("server-hit", "one physical damage event from valid current caravan projectile");
+            var target = fixture.zombie();
+            float actual = target.getHealth();
+            float expected = 20 - CombatRules.getDamageAfterAbsorb(target, 6, source, target.getArmorValue(),
+                    (float) target.getAttributeValue(Attributes.ARMOR_TOUGHNESS));
+            if (Math.abs(actual - expected) >= .001f) {
+                throw new IllegalStateException("Expected exactly one armor-adjusted hit: actualHP=" + actual + " expectedHP=" + expected);
+            }
+            mark("server-hit", Float.toString(actual));
+            System.out.println("VDA_MULTIPLAYER_HIT causing=" + fixture.llama().getId() + " targetHP=" + actual);
             stage = 4;
         }
     }
