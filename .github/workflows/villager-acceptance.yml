@@ -7,6 +7,8 @@ on:
       - 'tools/AcceptanceGameTests.java'
       - 'tools/DiskLifecycleGameTests.java'
       - 'tools/CombatStressGameTests.java'
+      - 'tools/FletcherPhaseGameTests.java'
+      - 'tools/check_combat_benchmarks.py'
       - 'tools/villager_defense_scaffold.py'
 permissions:
   contents: read
@@ -22,6 +24,7 @@ jobs:
           cp tools/AcceptanceGameTests.java villager-defense/src/main/java/dev/tln/villager/
           cp tools/DiskLifecycleGameTests.java villager-defense/src/main/java/dev/tln/villager/
           cp tools/CombatStressGameTests.java villager-defense/src/main/java/dev/tln/villager/
+          cp tools/FletcherPhaseGameTests.java villager-defense/src/main/java/dev/tln/villager/
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -34,10 +37,17 @@ jobs:
         timeout-minutes: 12
         run: |
           set -o pipefail
-          gradle --no-daemon runGameTestServer 2>&1 | tee extended-acceptance.log
+          server_status=0
+          gradle --no-daemon runGameTestServer 2>&1 | tee extended-acceptance.log || server_status=$?
+          benchmark_status=0
+          python3 ../tools/check_combat_benchmarks.py extended-acceptance.log 2>&1 | tee benchmark-results.log || benchmark_status=$?
+          if (( server_status != 0 || benchmark_status != 0 )); then exit 1; fi
+          grep -q '^VDA_FLETCHER_PHASE_SERVER draw=true release=true impact=true recovery=true ' extended-acceptance.log
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: extended-acceptance-log
-          path: villager-defense/extended-acceptance.log
+          path: |
+            villager-defense/extended-acceptance.log
+            villager-defense/benchmark-results.log
           if-no-files-found: ignore

@@ -84,10 +84,14 @@ public final class ClientGameplayProbe {
 
         @SubscribeEvent
         public static void tick(ClientTickEvent.Post event) {
+            Minecraft minecraft = Minecraft.getInstance();
+            if (FletcherVisualProbe.active()) {
+                FletcherVisualProbe.tick(minecraft);
+                return;
+            }
             if (complete) {
                 return;
             }
-            Minecraft minecraft = Minecraft.getInstance();
             if (!opening && rigReady && minecraft.getOverlay() == null && ++readyTicks >= 40) {
                 System.out.println("VDA_CLIENT_SMOKE_PASS post-reload client ticks=" + readyTicks);
                 opening = true;
@@ -126,6 +130,10 @@ public final class ClientGameplayProbe {
 
         @SubscribeEvent
         public static void beforeFrame(RenderFrameEvent.Pre event) {
+            if (FletcherVisualProbe.active()) {
+                FletcherVisualProbe.beforeFrame();
+                return;
+            }
             Minecraft minecraft = Minecraft.getInstance();
             rendered.clear();
             captureFrame = !complete && !subjects.isEmpty() && minecraft.level != null
@@ -134,6 +142,10 @@ public final class ClientGameplayProbe {
 
         @SubscribeEvent
         public static void afterEntity(RenderLivingEvent.Post<?, ?> event) {
+            if (FletcherVisualProbe.active()) {
+                FletcherVisualProbe.afterEntity(event);
+                return;
+            }
             if (!captureFrame) {
                 return;
             }
@@ -184,6 +196,10 @@ public final class ClientGameplayProbe {
 
         @SubscribeEvent
         public static void afterFrame(RenderFrameEvent.Post event) {
+            if (FletcherVisualProbe.active()) {
+                FletcherVisualProbe.afterFrame(Minecraft.getInstance());
+                return;
+            }
             if (!captureFrame || rendered.size() != Subject.values().length) {
                 stableFrames = 0;
                 return;
@@ -196,7 +212,7 @@ public final class ClientGameplayProbe {
             if (firstImage) {
                 complete = true;
                 System.out.println("VDA_CLIENT_GAMEPLAY_PASS adult child trader llama same-frame renders and age change");
-                minecraft.stop();
+                FletcherVisualProbe.start(minecraft, subjects.keySet());
                 return;
             }
             firstImage = true;
@@ -253,7 +269,7 @@ public final class ClientGameplayProbe {
             return entity;
         }
 
-        private static void saveFrame(Minecraft minecraft, String name) {
+        static void saveFrame(Minecraft minecraft, String name) {
             Path directory = minecraft.gameDirectory.toPath().resolve("tln-render");
             try (var screenshot = Screenshot.takeScreenshot(minecraft.getMainRenderTarget())) {
                 Set<Integer> colors = new HashSet<>();

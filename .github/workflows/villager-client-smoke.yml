@@ -4,6 +4,7 @@ on:
   push:
     paths:
       - 'tools/ClientGameplayProbe.java'
+      - 'tools/FletcherVisualProbe.java'
       - 'tools/DiskLifecycleGameTests.java'
       - 'tools/CombatStressGameTests.java'
       - 'tools/villager_defense_scaffold.py'
@@ -19,7 +20,7 @@ jobs:
       - name: Generate isolated test project
         run: |
           python3 tools/villager_defense_scaffold.py villager-defense
-          cp tools/ClientGameplayProbe.java villager-defense/src/main/java/dev/tln/villager/client/
+          cp tools/ClientGameplayProbe.java tools/FletcherVisualProbe.java villager-defense/src/main/java/dev/tln/villager/client/
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -42,6 +43,10 @@ jobs:
           grep -q 'VDA_CLIENT_GAMEPLAY_PASS' client-smoke.log
           find run -type f -name 01-caravan-and-villagers.png -size +0c -print -quit | grep -q .
           find run -type f -name 02-child-grown.png -size +0c -print -quit | grep -q .
+          grep -q 'VDA_FLETCHER_VISUAL_PASS' client-smoke.log
+          for image in 03-bow-draw 04-bow-release 05-arrow-impact 06-bow-recovery; do
+            find run -type f -name "$image.png" -size +0c -print -quit | grep -q .
+          done
       - uses: actions/upload-artifact@v4
         if: always()
         with:
