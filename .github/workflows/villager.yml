@@ -4,6 +4,8 @@ on:
     paths:
       - 'tools/villager_defense_scaffold.py'
       - 'tools/check_combat_benchmarks.py'
+      - 'tools/patch_tln_luck_drops.py'
+      - 'tools/test_patch_tln_luck_drops.py'
       - 'tools/DiskLifecycleGameTests.java'
       - 'tools/CombatStressGameTests.java'
       - '.github/workflows/villager.yml'
@@ -22,6 +24,8 @@ jobs:
           git rev-parse HEAD | tee candidate/COMMIT
       - name: Generate independent project
         run: python3 tools/villager_defense_scaffold.py villager-defense
+      - name: TLN luck-drop compatibility patch regression
+        run: python3 -m unittest discover -s tools -p test_patch_tln_luck_drops.py
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
