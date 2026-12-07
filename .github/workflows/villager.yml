@@ -66,16 +66,9 @@ jobs:
           unzip -tq villager-defense-ai-source.zip
           sha256sum -- "$jar_name" villager-defense-ai-source.zip > SHA256SUMS.txt
           sha256sum --check SHA256SUMS.txt
-      - uses: actions/upload-artifact@v4
-        with:
-          name: villager-defense-ai-alpha17
-          path: candidate/*.jar
-          if-no-files-found: error
-      - uses: actions/upload-artifact@v4
-        with:
-          name: villager-defense-ai-source
-          path: candidate/villager-defense-ai-source.zip
-          if-no-files-found: error
+          printf 'commit=%s\nrepository=%s\nworkflow_run=%s/%s/actions/runs/%s\n' \
+            "$GITHUB_SHA" "$GITHUB_REPOSITORY" "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" \
+            > BUILD-INFO.txt
 
       - name: Minecraft dedicated GameTest server
         working-directory: villager-defense
@@ -88,9 +81,14 @@ jobs:
           python3 ../tools/check_combat_benchmarks.py gametest-output.log 2>&1 | tee benchmark-results.log || benchmark_status=$?
           if (( server_status != 0 || benchmark_status != 0 )); then exit 1; fi
       - uses: actions/upload-artifact@v4
+        with:
+          name: villager-defense-ai-${{ github.sha }}
+          path: candidate/*
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: villager-alpha17-gametest-log
+          name: villager-defense-gametest-${{ github.sha }}
           path: |
             candidate/COMMIT
             candidate/SHA256SUMS.txt

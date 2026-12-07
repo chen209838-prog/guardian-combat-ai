@@ -22,6 +22,10 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+      - name: Record candidate commit
+        run: |
+          mkdir -p candidate
+          git rev-parse HEAD | tee candidate/COMMIT
       - name: Prepare Guardian source
         run: |
           project_dir=$(python3 tools/prepare_guardian.py guardian-source)
@@ -46,8 +50,26 @@ jobs:
       - name: Compile mod
         working-directory: ${{ env.PROJECT_DIR }}
         run: gradle --no-daemon build
+      - name: Package and verify candidate provenance
+        working-directory: ${{ env.PROJECT_DIR }}
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          jars=(build/libs/*.jar)
+          if (( ${#jars[@]} != 1 )); then
+            echo "Expected one Guardian JAR, found ${#jars[@]}"
+            exit 1
+          fi
+          candidate="$GITHUB_WORKSPACE/candidate"
+          cp "${jars[0]}" "$candidate/"
+          printf 'commit=%s\nrepository=%s\nworkflow_run=%s/%s/actions/runs/%s\n' \
+            "$GITHUB_SHA" "$GITHUB_REPOSITORY" "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" \
+            > "$candidate/BUILD-INFO.txt"
+          cd "$candidate"
+          sha256sum -- *.jar > SHA256SUMS.txt
+          sha256sum --check SHA256SUMS.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: guardian-combat-ai-alpha12
-          path: ${{ env.PROJECT_DIR }}/build/libs/*.jar
+          name: guardian-combat-ai-alpha12-${{ github.sha }}
+          path: candidate/*
           if-no-files-found: error
