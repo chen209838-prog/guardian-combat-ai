@@ -41,6 +41,8 @@ jobs:
           mkdir -p /tmp/villager-tests
           javac -d /tmp/villager-tests src/main/java/dev/tln/villager/DefenseRules.java tests/DefenseRulesTest.java
           java -cp /tmp/villager-tests dev.tln.villager.DefenseRulesTest
+          javac -d /tmp/villager-tests src/main/java/dev/tln/villager/ParticleBudget.java tests/ParticleBudgetTest.java
+          java -cp /tmp/villager-tests dev.tln.villager.ParticleBudgetTest
       - name: Compile
         working-directory: villager-defense
         run: gradle --no-daemon build
