@@ -67,6 +67,16 @@ files[path] = files[path].replace(
  static void send(ServerLevel level, ParticleOptions particle, double x, double y, double z,
                   int count, double spreadX, double spreadY, double spreadZ, double speed) {
   if (level.players().isEmpty()) return;
+  // Match ServerLevel's non-forced particle delivery before spending quota.
+  Vec3 origin = new Vec3(x, y, z);
+  boolean hasViewer = false;
+  for (var player : level.players()) {
+   if (player.blockPosition().closerToCenterThan(origin, 32.0)) {
+    hasViewer = true;
+    break;
+   }
+  }
+  if (!hasViewer) return;
   int allowed = BUDGETS.computeIfAbsent(level, ignored -> new ParticleBudget())
       .admit(level.getGameTime(), x, z, count);
   if (allowed > 0) {
@@ -113,10 +123,11 @@ public final class ParticleBudgetTest {
 }"""
 
 for path in ("build.gradle", "src/main/resources/META-INF/neoforge.mods.toml"):
-    files[path] = files[path].replace("0.1.0-alpha.17", "0.1.0-alpha.18")
+    files[path] = files[path].replace("0.1.0-alpha.17", "0.1.0-alpha.19")
 files["REVIEW.md"] += ("\nAlpha.18: bound custom particle send calls and particle counts per game tick, "
                        "both per dimension and per 64-by-64 block region. Crowded scenes can show fewer custom "
-                       "particles. Damage, skill effects, sounds and vanilla particles are independent of these limits.")
+                       "particles. Damage, skill effects, sounds and vanilla particles are independent of these limits."
+                       "\nAlpha.19: custom particles only consume quota when a player is within the normal delivery range.")
 
 for name,content in files.items():
  p=root/name
