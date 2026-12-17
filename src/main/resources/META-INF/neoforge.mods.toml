@@ -1,0 +1,21 @@
+modLoader="javafml"
+loaderVersion="[4,)"
+license="MIT"
+[[mods]]
+modId="guardian_combat_ai"
+version="1.0.0-alpha.12"
+displayName="Guardian Combat AI"
+authors="THE LONG NIGHT"
+description='''Staged combat skills, cooperative behavior, and friendly-fire protection for vanilla iron and snow golems. Requires Minecraft 1.21.1, NeoForge 21.1.172+, and Java 21.'''
+[[dependencies.guardian_combat_ai]]
+modId="neoforge"
+type="required"
+versionRange="[21.1.172,21.2)"
+ordering="NONE"
+side="BOTH"
+[[dependencies.guardian_combat_ai]]
+modId="minecraft"
+type="required"
+versionRange="[1.21.1,1.21.2)"
+ordering="NONE"
+side="BOTH"
