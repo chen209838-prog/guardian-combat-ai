@@ -19,12 +19,17 @@ final class Settings {
       IRON,
       SNOW;
   static final ModConfigSpec.IntValue MAX_TARGETS, SCAN_INTERVAL, HEAL_BUDGET;
+  static final ModConfigSpec.DoubleValue COMBO;
 
   static {
     var b = new ModConfigSpec.Builder();
     b.push("general");
     ENABLED = b.define("enabled", true);
     COOPERATE = b.define("cooperate", true);
+    COMBO =
+        b.comment(
+                "Bonus multiplier when two different guardians hit the same enemy within 30 ticks.")
+            .defineInRange("comboStrikeMultiplier", 1.2, 1, 5);
     PARTICLES = b.define("particles", true);
     SOUNDS = b.define("sounds", true);
     FRIENDLY_FIRE_PROTECTION = b.define("friendlyFireProtection", true);

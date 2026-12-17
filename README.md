@@ -3,7 +3,7 @@
 原版铁傀儡和雪傀儡只会站着平砍。这个模组给它们补上一套能打的战斗逻辑：分血量阶段放技能、和同伴协同作战、用雪球给铁傀儡回血，以及不误伤友军。
 
 - 适配 Minecraft 1.21.1，需要 NeoForge 21.1.172+（21.1.x）和 Java 21
-- 当前版本 1.0.0-alpha.12：铁傀儡 8 个主动技能、雪傀儡 8 个主动技能，外加雪球治疗、友伤保护、技能射程/几何、技能特效与粒子预算等迭代
+- 当前版本 1.0.0-alpha.12：铁傀儡 8 个主动技能、雪傀儡 8 个主动技能，外加雪球治疗、友伤保护、技能射程/几何、技能特效与粒子预算、跨傀儡协同（合击增伤、目标去重、集火广播）以及 `/guardian` 调试命令等迭代
 - 下文所有数值都是代码里的默认值：铁傀儡来自 `[ironV8]` 配置树，雪傀儡来自 `[snowV8]` 配置树。范围、数值可改；未在配置里暴露的机制（技能控制时长、血量阶段、恢复速度）固定在源码
 - 模组 ID 是 `guardian_combat_ai`，直接替换旧版本，不要和其他版本一起装
 - 没有用 Mixin，也没清空原版 Goal、没注册新实体；数值和行为都能靠服务端配置和数据包标签调整
@@ -40,7 +40,7 @@ build/libs/guardian-combat-ai-neoforge-1.21.1-1.0.0-alpha.12.jar
 |---|---|---|
 | 常规 | 91–150 | 新释放技能冷却 ×1 |
 | 强化 / 低血 | 31–90 | 新释放技能冷却 ×0.9 |
-| 钢铁觉醒 | 1–30 | 护甲 20、技能伤害平滑升至 ×1.3、新技能冷却 ×0.75 |
+| 钢铁觉醒 | 1–30 | 护甲 20、技能伤害平滑升至 ×1.3、新技能冷却 ×0.75；首次进入该阶段播放一次性觉醒过场（粒子 + 铁砧音效），回满到 45 以上后再跌落会重新触发 |
 
 阶段按施放开始时的血量算，受施放时长和公共间隔保护，已经开始的冷却不会追溯调整。
 
@@ -62,6 +62,8 @@ build/libs/guardian-combat-ai-neoforge-1.21.1-1.0.0-alpha.12.jar
 技能判定顺序：最后防线 → 壁垒 → 嘲讽 → 震击 → 重拳 → 牵引 → 冲锋 → 震荡波。每个技能施放后有一段公共间隔（`globalCooldownTicks`，默认 24 tick / 1.2 秒；从蓄力结束起算，不锁原版普攻）。冷却写在持久 NBT 里，跨区块卸载不会重置；蓄力、冲锋、嘲讽、适应层数是临时状态，重载后不会补放。正常伤害管线、受伤无敌帧、事件取消都保留。力量 II 用的是原版效果，不额外计入技能基础伤害。
 
 技能连携：命中被雪傀儡冻结的目标会立即破冰，并让这次铁傀儡技能伤害额外 ×1.5（`shatterMultiplier`）；牵引成功后 40 tick 内接重拳再 ×1.3；被嘲讽的目标会打上集火标记（`Combat.focus`），附近的铁傀儡和雪傀儡都会优先攻击它。
+
+跨傀儡协同：两只不同傀儡在 30 tick 内命中同一敌人时，后一次的伤害额外 ×1.2（`general.comboStrikeMultiplier`，默认 1.2，范围 1–5，关掉 `general.cooperate` 即失效）；铁傀儡被远程攻击命中时会给攻击者打上集火标记，雪傀儡优先反击它；不同傀儡挑新目标时会避开同伴已锁定的敌人（`Combat.contested`，24 格内），避免扎堆围堆。
 
 ### 被动与 AI
 
@@ -115,7 +117,9 @@ build/libs/guardian-combat-ai-neoforge-1.21.1-1.0.0-alpha.12.jar
 
 ## 配置与兼容
 
-配置文件在 `<世界目录>/serverconfig/guardian_combat_ai-server.toml`。`general` 段含 `enabled`、`cooperate`、`particles`、`sounds`、`friendlyFireProtection`、`maxAreaTargets`（默认 8）、`decisionIntervalTicks`（默认 10）、`healBudgetPerSecondV5`（默认 6）。铁傀儡参数在顶层 `[ironV8]`（含 8 个技能子区段），`[iron] enabled` 是总开关；雪傀儡参数在顶层 `[snowV8]`，`[snow] enabled` 是总开关。非攻击技能的 `damage` 字段保持 0，不参与结算。范围、数值可以改；技能附加的控制持续时间、血量阶段、恢复速度目前固定在源码里。技能免疫、额外敌对、控制免疫和远程伤害这几个数据标签都能用数据包扩充。新增连携参数：`ironV8.shatterMultiplier`（破冰增伤，默认 1.5）、`ironV8.pullComboMultiplier`（牵引接重拳，默认 1.3）、`snowV8.stackDamageStep`（连锁每层，默认 0.1）、`snowV8.stackDamageMax`（连锁上限，默认 0.5）；`ironV8.guardDurationTicks` 现为 140。
+配置文件在 `<世界目录>/serverconfig/guardian_combat_ai-server.toml`。`general` 段含 `enabled`、`cooperate`、`particles`、`sounds`、`friendlyFireProtection`、`maxAreaTargets`（默认 8）、`decisionIntervalTicks`（默认 10）、`healBudgetPerSecondV5`（默认 6）。铁傀儡参数在顶层 `[ironV8]`（含 8 个技能子区段），`[iron] enabled` 是总开关；雪傀儡参数在顶层 `[snowV8]`，`[snow] enabled` 是总开关。非攻击技能的 `damage` 字段保持 0，不参与结算。范围、数值可以改；技能附加的控制持续时间、血量阶段、恢复速度目前固定在源码里。技能免疫、额外敌对、控制免疫和远程伤害这几个数据标签都能用数据包扩充。新增连携参数：`ironV8.shatterMultiplier`（破冰增伤，默认 1.5）、`ironV8.pullComboMultiplier`（牵引接重拳，默认 1.3）、`snowV8.stackDamageStep`（连锁每层，默认 0.1）、`snowV8.stackDamageMax`（连锁上限，默认 0.5）、`general.comboStrikeMultiplier`（跨傀儡合击增伤，默认 1.2）；`ironV8.guardDurationTicks` 现为 140。
+
+调试命令：`/guardian`（需 OP 权限等级 2）会汇报 32 格内最近一只傀儡的血量、状态、当前目标和各技能剩余冷却；`/guardian home` 会重绑该傀儡的守卫点并清空临时状态。命令只读、不改数值。
 
 Enhanced AI：不清空原版 Goal，也不用 Mixin；寻路请求、仇恨和嘲讽仍可能和其他 AI 争抢。关掉 `ironV8.pursuitEnabled` 可以停用自定义预判和冲锋，关掉 `ironV8.taunt.enabled` 可以禁用嘲讽，`general.cooperate=false` 可以禁用自定义重选目标。守卫边界依然有效。不保证已验证兼容。
 

@@ -9,6 +9,7 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.sounds.SoundEvents;
 import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.damagesource.DamageType;
@@ -284,6 +285,7 @@ final class IronCombat {
     restore(g, Attributes.KNOCKBACK_RESISTANCE, "knockback");
     mod(g, Attributes.MOVEMENT_SPEED, "pursuit", 0);
     mod(g, Attributes.ATTACK_DAMAGE, "awakening", 0);
+    nbt(g).remove(PREFIX + "awakened");
     STATES.remove(g);
   }
 
@@ -305,6 +307,17 @@ final class IronCombat {
     }
     long t = now(g);
     attributes(g);
+    // Awakening flourish: fire once the first time health drops into the lowest phase, and re-arm
+    // after a real recovery so a golem that is fully healed can awaken again later.
+    if (g.getHealth() <= IronSettings.LOW_HP.get()) {
+      if (!nbt(g).getBoolean(PREFIX + "awakened")) {
+        nbt(g).putBoolean(PREFIX + "awakened", true);
+        SkillVisuals.ironAwaken(l, g);
+        Combat.sound(l, g, SoundEvents.ANVIL_LAND, 1.2f, .6f);
+      }
+    } else if (g.getHealth() > IronSettings.LOW_HP.get() * 1.5) {
+      nbt(g).remove(PREFIX + "awakened");
+    }
     if (Math.floorMod(t + g.getId(), 10) == 0 && t < until(g, "guardActive"))
       SkillVisuals.guardPulse(l, g);
     if (!Combat.anchor(g)) {
@@ -464,6 +477,8 @@ final class IronCombat {
     for (LivingEntity e : nearby)
       if (e instanceof Mob m && Combat.ally(g, m.getTarget())) return e;
     if (valid(g, current)) return current;
+    // Spread out: when picking a fresh victim, prefer one no sibling guardian is already fighting.
+    for (LivingEntity e : nearby) if (!Combat.contested(g, e)) return e;
     for (Mob a :
         l.getEntitiesOfClass(
             Mob.class, g.getBoundingBox().inflate(12), m -> m != g && m instanceof AbstractGolem))
@@ -691,6 +706,8 @@ final class IronCombat {
                 g.getHealth(), g.getMaxHealth(), IronSettings.LOW_HP.get());
     if (k == PUNCH && now(g) <= until(g, "pullWindow")) damage *= IronSettings.PULL_COMBO.get();
     if (SnowCombat.shatter(e)) damage *= IronSettings.SHATTER.get();
+    damage *= Combat.comboMultiplier(e, g.getUUID(), Settings.COMBO.get());
+    Combat.markHit(e, g.getUUID(), now(g));
     Strike previous = STRIKE.get();
     boolean landed;
     STRIKE.set(new Strike(g, e, k));
@@ -807,6 +824,8 @@ final class IronCombat {
           s.rangedStacks = a.equals(s.rangedAttacker) ? Math.min(18, s.rangedStacks + 1) : 1;
           s.rangedAttacker = a;
           s.lastHit = now(g);
+          // Broadcast the shooter so nearby snow golems retaliate at it.
+          if (Settings.COOPERATE.get()) Combat.focus(e.getSource().getEntity(), now(g) + 100);
         }
       }
       attributes(g);
@@ -822,5 +841,22 @@ final class IronCombat {
       e.getEntity().addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 20, 4), g);
       e.getEntity().addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 20, 1), g);
     }
+  }
+
+  /** Human-readable state summary for the {@code /guardian} debug command. */
+  static String describe(IronGolem g) {
+    long t = now(g);
+    double f = healthFraction(g);
+    StringBuilder sb =
+        new StringBuilder(
+            String.format(
+                "IronGolem %.0f/%.0f hp [%s]",
+                g.getHealth(), g.getMaxHealth(), f <= .2 ? "awakened" : f <= .6 ? "low" : "steady"));
+    sb.append(g.getTarget() != null ? " → " + g.getTarget().getName().getString() : " (idle)");
+    for (Skill k : Skill.values()) {
+      long left = until(g, k.name()) - t;
+      if (left > 0) sb.append(' ').append(k).append(':').append(left);
+    }
+    return sb.toString();
   }
 }

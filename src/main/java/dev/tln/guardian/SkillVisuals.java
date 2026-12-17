@@ -266,6 +266,18 @@ final class SkillVisuals {
     }
   }
 
+  /** One-shot "awakening" flourish the first time an iron golem drops into its lowest phase. */
+  static void ironAwaken(ServerLevel l, Mob g) {
+    if (!Settings.PARTICLES.get()) return;
+    Vec3 o = g.position().add(0, .15, 0);
+    burst(l, ParticleTypes.FLAME, o.add(0, .1, 0), 2.2, 20);
+    burst(l, ParticleTypes.CRIT, o.add(0, .1, 0), 1.4, 16);
+    spiral(l, ParticleTypes.ELECTRIC_SPARK, o, 1.6, 2.8, 3, 16);
+    ring(l, ParticleTypes.CRIT, o, 2.4, 24);
+    pillars(l, Combat.blockFx(Blocks.IRON_BLOCK), o, 1.4, 3, 8);
+    dome(l, ParticleTypes.END_ROD, o, 1.8, 3);
+  }
+
   /** Repeating ring while Iron Bulwark is active. */
   static void guardPulse(ServerLevel l, Mob g) {
     if (Settings.PARTICLES.get()) {

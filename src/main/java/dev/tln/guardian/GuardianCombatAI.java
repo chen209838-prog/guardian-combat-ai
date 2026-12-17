@@ -25,6 +25,9 @@ public final class GuardianCombatAI {
     NeoForge.EVENT_BUS.addListener(Combat::leave);
     NeoForge.EVENT_BUS.addListener(Combat::interact);
 
+    // Operator debug command.
+    NeoForge.EVENT_BUS.addListener(Combat::commands);
+
     // Friendly-fire vetoes.
     NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, Combat::friendlyDamage);
     NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, Combat::target);

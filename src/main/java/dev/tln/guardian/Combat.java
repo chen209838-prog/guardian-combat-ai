@@ -1,12 +1,16 @@
 package dev.tln.guardian;
 
+import java.util.Comparator;
 import java.util.Map;
 import java.util.UUID;
 import java.util.WeakHashMap;
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.Commands;
 import net.minecraft.core.particles.BlockParticleOption;
 import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
@@ -22,7 +26,9 @@ import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.entity.projectile.Snowball;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.event.RegisterCommandsEvent;
 import net.neoforged.neoforge.event.entity.EntityLeaveLevelEvent;
 import net.neoforged.neoforge.event.entity.living.*;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.EntityInteract;
@@ -84,6 +90,39 @@ final class Combat {
   /** True while {@code e} still carries an unexpired focus mark and allies should prefer it. */
   static boolean focused(Entity e) {
     return e.getPersistentData().getLong(MARK + "focus") > e.level().getGameTime();
+  }
+
+  /** Records that {@code owner} just hit {@code victim}, for the cross-guardian combo window. */
+  static void markHit(Entity victim, UUID owner, long time) {
+    CompoundTag n = victim.getPersistentData();
+    n.putLong(MARK + "hit", time);
+    if (owner != null) n.putUUID(MARK + "hitter", owner);
+  }
+
+  /**
+   * Returns {@code mult} when a different guardian hit {@code victim} within 30 ticks, else 1, so a
+   * second golem striking the same enemy lands a combo blow.
+   */
+  static double comboMultiplier(Entity victim, UUID self, double mult) {
+    if (!Settings.COOPERATE.get() || victim == null) return 1;
+    CompoundTag n = victim.getPersistentData();
+    return n.hasUUID(MARK + "hitter")
+            && !n.getUUID(MARK + "hitter").equals(self)
+            && victim.level().getGameTime() - n.getLong(MARK + "hit") <= 30
+        ? mult
+        : 1;
+  }
+
+  /** True when another guardian within a short radius is already fighting {@code victim}. */
+  static boolean contested(Mob self, LivingEntity victim) {
+    return victim != null
+        && !self
+            .level()
+            .getEntitiesOfClass(
+                Mob.class,
+                self.getBoundingBox().inflate(24),
+                m -> m != self && guardian(m) && m.getTarget() == victim)
+            .isEmpty();
   }
 
   // --- Guardian home anchor ---
@@ -171,6 +210,61 @@ final class Combat {
     Entity a = e.getSource().getEntity(), d = e.getSource().getDirectEntity();
     if (!guardian(a) && d instanceof Projectile p) a = p.getOwner();
     if (guardian(a) && ally(a, e.getEntity())) e.setCanceled(true);
+  }
+
+  // --- Debug command ---
+
+  /** Registers the {@code /guardian} operator command: a state report plus {@code home} rebinding. */
+  static void commands(RegisterCommandsEvent e) {
+    e.getDispatcher()
+        .register(
+            Commands.literal("guardian")
+                .requires(s -> s.hasPermission(2))
+                .executes(
+                    ctx -> {
+                      CommandSourceStack src = ctx.getSource();
+                      Mob g = nearest(src);
+                      if (g == null) src.sendFailure(Component.literal("No guardian within 32"));
+                      else src.sendSuccess(() -> Component.literal(describe(g)), false);
+                      return 1;
+                    })
+                .then(
+                    Commands.literal("home")
+                        .executes(
+                            ctx -> {
+                              CommandSourceStack src = ctx.getSource();
+                              Mob g = nearest(src);
+                              if (g == null) {
+                                src.sendFailure(Component.literal("No guardian within 32"));
+                                return 0;
+                              }
+                              rebind(g);
+                              IronCombat.clear(g);
+                              SnowCombat.clear(g);
+                              src.sendSuccess(
+                                  () ->
+                                      Component.literal(
+                                          "Rebound "
+                                              + (g instanceof IronGolem ? "iron" : "snow")
+                                              + " guardian home"),
+                                  true);
+                              return 1;
+                            })));
+  }
+
+  private static Mob nearest(CommandSourceStack src) {
+    Vec3 p = src.getPosition();
+    return src.getLevel()
+        .getEntitiesOfClass(Mob.class, new AABB(p, p).inflate(32), Combat::guardian)
+        .stream()
+        .min(Comparator.comparingDouble(m -> m.position().distanceToSqr(p)))
+        .orElse(null);
+  }
+
+  private static String describe(Mob m) {
+    return m instanceof IronGolem g
+        ? IronCombat.describe(g)
+        : m instanceof SnowGolem g ? SnowCombat.describe(g) : "guardian";
   }
 
   // --- Tick / lifecycle dispatch ---

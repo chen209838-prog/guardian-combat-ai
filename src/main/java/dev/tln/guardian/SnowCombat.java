@@ -237,7 +237,7 @@ final class SnowCombat {
     return t;
   }
 
-  /** Preferred hostile target: focus marks first, then ones attacking an iron golem, then nearest. */
+  /** Preferred hostile target: focus marks, then ones attacking an iron golem, then spread out. */
   private static LivingEntity acquire(SnowGolem g) {
     var list = enemies(g, SnowSettings.FOLLOW.get());
     return list.stream()
@@ -247,6 +247,7 @@ final class SnowCombat {
                         Combat.focused(t)
                             ? 0
                             : t instanceof Mob m && m.getTarget() instanceof IronGolem ? 1 : 2)
+                .thenComparingInt(t -> Combat.contested(g, t) ? 1 : 0)
                 .thenComparingDouble(g::distanceToSqr))
         .orElse(null);
   }
@@ -628,6 +629,8 @@ final class SnowCombat {
       dmg *=
           SnowBalance.stackBonus(s.stacks, SnowSettings.STACK_STEP.get(), SnowSettings.STACK_MAX.get());
     }
+    dmg *= Combat.comboMultiplier(t, g.getUUID(), Settings.COMBO.get());
+    Combat.markHit(t, g.getUUID(), now(t));
     boolean landed = dmg > 0 && t.hurt(ball.damageSources().thrown(ball, g), (float) dmg);
     if (landed)
       Combat.particle(
@@ -777,5 +780,21 @@ final class SnowCombat {
     }
     if (amount <= 0) e.setCanceled(true);
     else e.setAmount((float) amount);
+  }
+
+  /** Human-readable state summary for the {@code /guardian} debug command. */
+  static String describe(SnowGolem g) {
+    long t = now(g);
+    StringBuilder sb =
+        new StringBuilder(
+            String.format("SnowGolem %.0f/%.0f hp", g.getHealth(), g.getMaxHealth()));
+    sb.append(g.getTarget() != null ? " → " + g.getTarget().getName().getString() : " (idle)");
+    State s = state(g);
+    if (s.stacks > 0) sb.append(" stacks=").append(s.stacks);
+    for (Skill k : Skill.values()) {
+      long left = until(g, k.name()) - t;
+      if (left > 0) sb.append(' ').append(k).append(':').append(left);
+    }
+    return sb.toString();
   }
 }
