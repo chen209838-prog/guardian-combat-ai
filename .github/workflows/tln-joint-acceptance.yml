@@ -4,23 +4,30 @@ on:
   push:
     paths:
       - '.github/workflows/tln-joint-acceptance.yml'
+      - 'src/**'
+      - 'build.gradle'
+      - 'gradle.properties'
+      - 'settings.gradle'
       - 'tools/JointAcceptanceTests.java'
+      - 'tools/AcceptanceGameTests.java'
       - 'tools/villager_defense_scaffold.py'
 permissions:
   contents: read
-  actions: read
 jobs:
   joint:
     runs-on: ubuntu-latest
-    timeout-minutes: 18
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/setup-java@v4
         with:
-          name: guardian-combat-ai-alpha12
-          run-id: 47470166340
-          github-token: ${{ github.token }}
-          path: snapshots/guardian
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.2.1'
+      - name: Build guardian module under test
+        run: gradle --no-daemon build
       - name: Prepare exact candidate snapshot and joint test
         run: |
           git rev-parse HEAD
@@ -30,19 +37,11 @@ jobs:
           test -f build.gradle
           sed -i 's/neoforge_version=21.1.172/neoforge_version=21.1.265/' gradle.properties
           mkdir -p libs
-          cp ../snapshots/guardian/*.jar libs/
+          cp ../build/libs/*.jar libs/
           echo 'dependencies { runtimeOnly files(fileTree("libs") { include "*.jar" }) }' >> build.gradle
           cp ../tools/JointAcceptanceTests.java src/main/java/dev/tln/villager/
           cp ../tools/AcceptanceGameTests.java src/main/java/dev/tln/villager/
           sha256sum libs/*.jar
-          echo '2ad80c289251e6c232054161559f7aeff72d59e9f2ad8a7d355a5606aafc5cdb  libs/guardian-combat-ai-neoforge-1.21.1-1.0.0-alpha.12.jar' | sha256sum -c -
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '21'
-      - uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '9.2.1'
       - name: Actual two-mod server
         working-directory: joint-project
         timeout-minutes: 15

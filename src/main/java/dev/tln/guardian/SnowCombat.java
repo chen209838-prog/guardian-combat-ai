@@ -681,22 +681,33 @@ final class SnowCombat {
   }
 
   static void freezeTick(LivingEntity t) {
-    AttributeInstance i = t.getAttribute(Attributes.MOVEMENT_SPEED);
-    if (i == null) return;
-    boolean frozen = frozen(t);
-    if (frozen) {
+    // Runs for every living entity each tick, so bail out on a cheap NBT probe before touching the
+    // attribute map: an entity only needs maintenance if it carries one of our markers.
+    CompoundTag n = nbt(t);
+    boolean freezing = n.contains(PREFIX + "freezeEnd");
+    if (!freezing && !n.contains(PREFIX + "chillEnd")) return;
+    if (freezing && frozen(t)) {
+      AttributeInstance i = t.getAttribute(Attributes.MOVEMENT_SPEED);
+      if (i == null) return;
       if (Math.floorMod(t.tickCount + t.getId(), 10) == 0 && t.level() instanceof ServerLevel l)
         SkillVisuals.cage(l, t);
       if (i.getModifier(FREEZE) == null)
         i.addTransientModifier(
             new AttributeModifier(FREEZE, -1, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
       if (t instanceof Mob m) m.getNavigation().stop();
-    } else {
-      if (i.getModifier(FREEZE) != null) i.removeModifier(FREEZE);
-      if (nbt(t).contains(PREFIX + "freezeEnd")) {
-        nbt(t).remove(PREFIX + "freezeEnd");
-        nbt(t).remove(PREFIX + "freezeOwner");
-      }
+      return;
+    }
+    // Not (or no longer) frozen: drop the marker and any lingering modifier.
+    if (freezing) {
+      AttributeInstance i = t.getAttribute(Attributes.MOVEMENT_SPEED);
+      if (i != null && i.getModifier(FREEZE) != null) i.removeModifier(FREEZE);
+      n.remove(PREFIX + "freezeEnd");
+      n.remove(PREFIX + "freezeOwner");
+    }
+    // Expired chill stacks are transient; clear them so they never linger on the victim.
+    if (n.contains(PREFIX + "chillEnd") && now(t) >= until(t, "chillEnd")) {
+      n.remove(PREFIX + "chillEnd");
+      n.remove(PREFIX + "chill");
     }
   }
 

@@ -10,6 +10,13 @@ build/
 *.ipr
 *.iws
 
+# Local run directories, logs and generated scaffolding
+run/
+*.log
+joint-project/
+snapshots/
+*.zip
+
 # OS
 .DS_Store
 Thumbs.db
