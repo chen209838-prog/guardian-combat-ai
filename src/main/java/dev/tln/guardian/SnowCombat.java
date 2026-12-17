@@ -53,8 +53,8 @@ final class SnowCombat {
 
   /** Transient AI bookkeeping for a single snow golem. */
   private static final class State {
-    UUID heal, volley, near;
-    int shots;
+    UUID heal, volley, near, stackTarget;
+    int shots, stacks;
     long volleyNext, lastCombat, nextRepair, nextScan, nextMove;
     Vec3 retreat;
     long retreatEnd;
@@ -87,10 +87,6 @@ final class SnowCombat {
 
   private static double sq(double x) {
     return x * x;
-  }
-
-  private static LivingEntity entity(ServerLevel l, UUID id) {
-    return id != null && l.getEntity(id) instanceof LivingEntity t ? t : null;
   }
 
   private static boolean valid(SnowGolem g, LivingEntity t) {
@@ -162,7 +158,7 @@ final class SnowCombat {
     if (i == null) return;
     String k = PREFIX + "original." + key;
     if (!nbt(g).contains(k)) nbt(g).putDouble(k, i.getBaseValue());
-    if (i.getBaseValue() != v) i.setBaseValue(v);
+    if (Math.abs(i.getBaseValue() - v) > 1e-6) i.setBaseValue(v);
   }
 
   private static void restore(SnowGolem g, Holder<Attribute> a, String key) {
@@ -223,7 +219,7 @@ final class SnowCombat {
 
   /** Picks the lowest-health eligible iron golem, keeping the current one while still valid. */
   private static LivingEntity healing(SnowGolem g, ServerLevel l, State s) {
-    LivingEntity old = entity(l, s.heal);
+    LivingEntity old = Combat.entity(l, s.heal);
     if (eligibleHeal(g, old, true)) return old;
     s.heal = null;
     var list =
@@ -241,13 +237,16 @@ final class SnowCombat {
     return t;
   }
 
-  /** Preferred hostile target: ones already attacking an iron golem, then the nearest. */
+  /** Preferred hostile target: focus marks first, then ones attacking an iron golem, then nearest. */
   private static LivingEntity acquire(SnowGolem g) {
     var list = enemies(g, SnowSettings.FOLLOW.get());
     return list.stream()
         .min(
             Comparator.<LivingEntity>comparingInt(
-                    t -> t instanceof Mob m && m.getTarget() instanceof IronGolem ? 0 : 1)
+                    t ->
+                        Combat.focused(t)
+                            ? 0
+                            : t instanceof Mob m && m.getTarget() instanceof IronGolem ? 1 : 2)
                 .thenComparingDouble(g::distanceToSqr))
         .orElse(null);
   }
@@ -310,7 +309,7 @@ final class SnowCombat {
       }
       healing(g, l, s);
     }
-    LivingEntity heal = entity(l, s.heal);
+    LivingEntity heal = Combat.entity(l, s.heal);
     if (!eligibleHeal(g, heal, true)) {
       s.heal = null;
       heal = null;
@@ -319,7 +318,7 @@ final class SnowCombat {
       var close = enemies(g, 8);
       s.near = close.isEmpty() ? null : close.getFirst().getUUID();
     }
-    LivingEntity near = entity(l, s.near);
+    LivingEntity near = Combat.entity(l, s.near);
     if (!visible(g, near, 8)) near = null;
     boolean threatened = visible(g, t, 8) || near != null;
 
@@ -347,7 +346,7 @@ final class SnowCombat {
 
     // Fire the remaining shots of an active volley.
     if (s.shots > 0 && time >= s.volleyNext) {
-      LivingEntity v = entity(l, s.volley);
+      LivingEntity v = Combat.entity(l, s.volley);
       if (visible(g, v, range(VOLLEY)) && config(VOLLEY).enabled().get()) {
         fire(g, l, v, "volley");
         s.shots--;
@@ -366,7 +365,10 @@ final class SnowCombat {
           && !groundEnemies(g, range(ZERO), ZERO).isEmpty()) {
         use(g, l, ZERO);
         for (var e : groundEnemies(g, range(ZERO), ZERO)) {
-          hit(g, e, damage(ZERO), 0, 0);
+          // Damage + lingering chill: a long slow and weakness back up the hard freeze.
+          hit(g, e, damage(ZERO), 100, 2);
+          if (valid(g, e) && control(e))
+            e.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 100, 1), g);
           freeze(g, e, 40);
         }
       } else if (g.getHealth() / g.getMaxHealth() <= .55
@@ -618,6 +620,14 @@ final class SnowCombat {
         kind.equals("sniper")
             ? damage(SNIPER)
             : kind.equals("volley") ? damage(VOLLEY) : SnowSettings.BALL_DAMAGE.get();
+    if (special) {
+      // Consecutive sniper/volley hits on the same victim ramp the damage; a new victim resets it.
+      State s = state(g);
+      s.stacks = t.getUUID().equals(s.stackTarget) ? Math.min(20, s.stacks + 1) : 0;
+      s.stackTarget = t.getUUID();
+      dmg *=
+          SnowBalance.stackBonus(s.stacks, SnowSettings.STACK_STEP.get(), SnowSettings.STACK_MAX.get());
+    }
     boolean landed = dmg > 0 && t.hurt(ball.damageSources().thrown(ball, g), (float) dmg);
     if (landed)
       Combat.particle(
@@ -678,6 +688,20 @@ final class SnowCombat {
     return l.getEntity(nbt(t).getUUID(PREFIX + "freezeOwner")) instanceof SnowGolem g
         && enabled(g)
         && valid(g, t);
+  }
+
+  /**
+   * Breaks an active freeze early for an incoming iron combo hit: clears the marker and speed
+   * modifier and reports whether the entity was actually frozen (so the caller can add bonus
+   * damage). Shares the freeze NBT with {@link #freeze}, keeping the two modules in sync.
+   */
+  static boolean shatter(LivingEntity t) {
+    if (!frozen(t)) return false;
+    nbt(t).remove(PREFIX + "freezeEnd");
+    nbt(t).remove(PREFIX + "freezeOwner");
+    AttributeInstance i = t.getAttribute(Attributes.MOVEMENT_SPEED);
+    if (i != null && i.getModifier(FREEZE) != null) i.removeModifier(FREEZE);
+    return true;
   }
 
   static void freezeTick(LivingEntity t) {

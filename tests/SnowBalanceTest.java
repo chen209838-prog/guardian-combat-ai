@@ -44,6 +44,12 @@ class SnowBalanceTest {
     eq(SnowBalance.shieldUsed(60, 8), 8);
     eq(SnowBalance.budgetedHeal(3, 6, 3), 3);
     eq(SnowBalance.budgetedHeal(3, 6, 6), 0);
+    eq(SnowBalance.stackBonus(0, .1, .5), 1);
+    eq(SnowBalance.stackBonus(3, .1, .5), 1.3);
+    eq(SnowBalance.stackBonus(5, .1, .5), 1.5);
+    eq(SnowBalance.stackBonus(50, .1, .5), 1.5);
+    eq(SnowBalance.stackBonus(-2, .1, .5), 1);
+    eq(SnowBalance.stackBonus(4, 0, .5), 1);
     System.out.println("PASS: " + count + " numeric policy assertions");
   }
 }

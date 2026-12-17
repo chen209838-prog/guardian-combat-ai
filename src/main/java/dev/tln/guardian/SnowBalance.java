@@ -36,4 +36,12 @@ final class SnowBalance {
   static boolean normalReady(long now, long next) {
     return now >= next;
   }
+
+  /**
+   * Rising damage multiplier for repeated hits on the same target: {@code step} per stack, capped
+   * at {@code max}. Stacks below zero are ignored, so a value of 0 stacks yields the base 1.0.
+   */
+  static double stackBonus(int stacks, double step, double max) {
+    return 1 + Math.max(0, Math.min(max, stacks * step));
+  }
 }

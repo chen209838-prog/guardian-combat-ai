@@ -42,6 +42,12 @@ class IronBalanceTest {
     check(IronBalance.migrateHealth(200, 1000, 150), 30);
     check(IronBalance.migrateHealth(150, 300, 20), 10);
     check(IronBalance.rangedReduction(.2, .4, 20), .4);
+    check(IronBalance.damageScale(150, 150, 30), 1);
+    check(IronBalance.damageScale(30, 150, 30), 1.3);
+    check(IronBalance.damageScale(15, 150, 30), 1.3);
+    check(IronBalance.damageScale(90, 150, 30), 1.15);
+    check(IronBalance.damageScale(0, 150, 30), 1.3);
+    check(IronBalance.damageScale(100, 0, 30), 1);
     System.out.println("PASS: " + count + " numeric policy assertions");
   }
 }

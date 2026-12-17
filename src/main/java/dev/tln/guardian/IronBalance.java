@@ -16,6 +16,18 @@ final class IronBalance {
     return hp <= threshold ? low : normal;
   }
 
+  /**
+   * Smooth melee damage multiplier by health phase: 1.0 at full health, ramping linearly to 1.3 as
+   * the golem drops to the low-health floor and staying capped below it. Replaces the old binary
+   * jump so the "awakening" curve reads as a gradual rise instead of a step at the threshold.
+   */
+  static double damageScale(double hp, double max, double floor) {
+    if (max <= 0) return 1;
+    double frac = hp / max, low = Math.min(.999, Math.max(0, floor / max));
+    if (frac <= low) return 1.3;
+    return 1 + .3 * (1 - frac) / (1 - low);
+  }
+
   /** Skill cooldown multiplier by health phase: 0.75 in Last Stand, 0.9 below 60%, else 1. */
   static double cooldownScale(double hp, double max, double threshold) {
     return hp <= threshold ? .75 : hp / max <= .6 ? .9 : 1;

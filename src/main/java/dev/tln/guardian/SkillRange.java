@@ -28,7 +28,6 @@ final class SkillRange {
   static double height(IronSettings.Skill k) {
     return switch (k) {
       case SLAM, LAST -> 1.25;
-      case PULL, TAUNT, GUARD -> 2;
       default -> 2;
     };
   }

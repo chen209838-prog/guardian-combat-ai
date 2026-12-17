@@ -48,13 +48,13 @@ final class IronCombat {
 
   // Entity-type tag filters loaded from data packs.
   private static final TagKey<EntityType<?>> EXTRA =
-      TagKey.create(Registries.ENTITY_TYPE, id("extra_hostile"));
+      TagKey.create(Registries.ENTITY_TYPE, Combat.id("extra_hostile"));
   private static final TagKey<EntityType<?>> IMMUNE =
-      TagKey.create(Registries.ENTITY_TYPE, id("skill_immune"));
+      TagKey.create(Registries.ENTITY_TYPE, Combat.id("skill_immune"));
   private static final TagKey<EntityType<?>> CONTROL_IMMUNE =
-      TagKey.create(Registries.ENTITY_TYPE, id("control_immune"));
+      TagKey.create(Registries.ENTITY_TYPE, Combat.id("control_immune"));
   private static final TagKey<DamageType> RANGED =
-      TagKey.create(Registries.DAMAGE_TYPE, id("ranged_damage"));
+      TagKey.create(Registries.DAMAGE_TYPE, Combat.id("ranged_damage"));
 
   /** Per-golem transient state, dropped when the entity unloads. */
   private static final Map<IronGolem, State> STATES = new WeakHashMap<>();
@@ -94,10 +94,6 @@ final class IronCombat {
     int stalled;
     boolean returning;
     final Set<UUID> charged = new HashSet<>();
-  }
-
-  private static ResourceLocation id(String path) {
-    return ResourceLocation.fromNamespaceAndPath(GuardianCombatAI.ID, path);
   }
 
   private static boolean enabled(IronGolem g) {
@@ -216,10 +212,6 @@ final class IronCombat {
         .toList();
   }
 
-  private static LivingEntity entity(ServerLevel l, UUID u) {
-    return u != null && l.getEntity(u) instanceof LivingEntity t ? t : null;
-  }
-
   // --- Attribute helpers -------------------------------------------------
   // Each of these snapshots the vanilla base value once (under "original.<key>") so reset() can
   // restore it, and installs/updates a transient modifier under the module namespace otherwise.
@@ -244,7 +236,7 @@ final class IronCombat {
   private static void mod(IronGolem g, Holder<Attribute> a, String key, double v) {
     AttributeInstance i = g.getAttribute(a);
     if (i == null) return;
-    ResourceLocation id = id(key);
+    ResourceLocation id = Combat.id(key);
     AttributeModifier old = i.getModifier(id);
     if (old != null && Math.abs(old.amount() - v) < 1e-6) return;
     if (old != null) i.removeModifier(id);
@@ -382,7 +374,7 @@ final class IronCombat {
       if (t >= c.due()) {
         s.cast = null;
         if (t <= c.due() + 2) resolve(g, l, s, c);
-      } else if (t % 4 == 0) SkillVisuals.ironCast(l, g, c.skill(), entity(l, c.target()));
+      } else if (t % 4 == 0) SkillVisuals.ironCast(l, g, c.skill(), Combat.entity(l, c.target()));
     }
 
     // An in-progress charge owns the tick until it finishes.
@@ -464,10 +456,12 @@ final class IronCombat {
   private static LivingEntity choose(IronGolem g, ServerLevel l, State s, LivingEntity current) {
     if (!Settings.COOPERATE.get()) return valid(g, current) ? current : null;
     if (now(g) - s.lastHit < 200) {
-      LivingEntity ranged = entity(l, s.rangedAttacker);
+      LivingEntity ranged = Combat.entity(l, s.rangedAttacker);
       if (visible(g, ranged, IronSettings.FOLLOW.get())) return ranged;
     }
-    for (LivingEntity e : enemies(g, Math.min(12, IronSettings.FOLLOW.get())))
+    var nearby = enemies(g, Math.min(12, IronSettings.FOLLOW.get()));
+    for (LivingEntity e : nearby) if (Combat.focused(e)) return e;
+    for (LivingEntity e : nearby)
       if (e instanceof Mob m && Combat.ally(g, m.getTarget())) return e;
     if (valid(g, current)) return current;
     for (Mob a :
@@ -535,7 +529,7 @@ final class IronCombat {
   private static void resolve(IronGolem g, ServerLevel l, State s, Cast c) {
     Skill k = c.skill();
     if (!IronSettings.SKILLS.get(k).enabled().get()) return;
-    LivingEntity target = entity(l, c.target());
+    LivingEntity target = Combat.entity(l, c.target());
     double r = range(k);
     if ((k == PUNCH || k == CHARGE || k == WAVE) && !visible(g, target, r)) return;
     if (k == WAVE
@@ -564,14 +558,18 @@ final class IronCombat {
         }
       }
       case PULL -> {
+        boolean pulled = false;
         for (var e : groundEnemies(g, r, k))
           if (control(e)) {
             Vec3 d = g.position().subtract(e.position());
             if (d.horizontalDistanceSqr() > .25) {
               e.push(d.normalize().x * 1.15, .08, d.normalize().z * 1.15);
               e.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 60, 2), g);
+              pulled = true;
             }
           }
+        // Successfully dragging someone in opens a short window for a boosted follow-up punch.
+        if (pulled) put(g, "pullWindow", now(g) + 40);
       }
       case WAVE -> {
         if (visible(g, target, r)) {
@@ -592,9 +590,12 @@ final class IronCombat {
               && m.getTarget() != g) {
             LivingEntity old = m.getTarget();
             m.setTarget(g);
-            if (m.getTarget() == g)
+            if (m.getTarget() == g) {
               TAUNTS.put(
                   m, new Taunt(g.getUUID(), old == null ? null : old.getUUID(), now(g) + 120));
+              // Broadcast the taunt victim so other golems (including snow) focus it too.
+              Combat.focus(m, now(g) + 120);
+            }
           }
       }
       case GUARD -> {
@@ -612,7 +613,7 @@ final class IronCombat {
 
   /** Moves an active charge each tick, sweeping for hits and enforcing the travel budget. */
   private static void chargeTick(IronGolem g, ServerLevel l, State s) {
-    LivingEntity target = entity(l, s.chargeTarget);
+    LivingEntity target = Combat.entity(l, s.chargeTarget);
     long t = now(g);
     if (!IronSettings.PURSUIT.get()
         || !visible(g, target, range(CHARGE))
@@ -676,13 +677,20 @@ final class IronCombat {
     mod(g, Attributes.MOVEMENT_SPEED, "pursuit", 0);
   }
 
-  /** Deals a skill hit and applies its slow/knockback/lift; punch ignores part of armor. */
+  /**
+   * Deals a skill hit and applies its slow/knockback/lift; punch ignores part of armor. Damage
+   * scales smoothly with the golem's health phase, is boosted when a punch lands inside the pull
+   * window, and is multiplied when the victim was frozen (then shatters the ice).
+   */
   private static void hit(
       IronGolem g, LivingEntity e, Skill k, int slow, int amp, double kb, double lift) {
     if (!valid(g, e)) return;
     double damage =
         IronSettings.SKILLS.get(k).damage().get()
-            * (g.getHealth() <= IronSettings.LOW_HP.get() ? 1.3 : 1);
+            * IronBalance.damageScale(
+                g.getHealth(), g.getMaxHealth(), IronSettings.LOW_HP.get());
+    if (k == PUNCH && now(g) <= until(g, "pullWindow")) damage *= IronSettings.PULL_COMBO.get();
+    if (SnowCombat.shatter(e)) damage *= IronSettings.SHATTER.get();
     Strike previous = STRIKE.get();
     boolean landed;
     STRIKE.set(new Strike(g, e, k));
@@ -705,7 +713,7 @@ final class IronCombat {
     if (!(e.getEntity() instanceof Mob m) || !(m.level() instanceof ServerLevel l)) return;
     Taunt a = TAUNTS.get(m);
     if (a == null) return;
-    LivingEntity entity = entity(l, a.guardian());
+    LivingEntity entity = Combat.entity(l, a.guardian());
     if (!(entity instanceof IronGolem g)
         || !enabled(g)
         || !control(m)
@@ -716,7 +724,7 @@ final class IronCombat {
         || !IronSettings.SKILLS.get(TAUNT).enabled().get()) {
       TAUNTS.remove(m);
       if (m.getTarget() == entity) {
-        LivingEntity old = entity(l, a.original());
+        LivingEntity old = Combat.entity(l, a.original());
         m.setTarget(old != null && old.isAlive() && m.canAttack(old) ? old : null);
       }
       return;

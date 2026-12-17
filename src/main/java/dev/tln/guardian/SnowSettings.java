@@ -39,7 +39,9 @@ final class SnowSettings {
       HEAL,
       HEAL_RANGE,
       SHIELD,
-      LEASH;
+      LEASH,
+      STACK_STEP,
+      STACK_MAX;
   static ModConfigSpec.BooleanValue BALL,
       HEAL_ENABLED,
       MOVEMENT,
@@ -77,6 +79,10 @@ final class SnowSettings {
     REPAIR = b.define("outOfCombatRepair", true);
     SHIELD = b.defineInRange("shieldCapacity", 8.0, 0, 300);
     GLOBAL = b.defineInRange("globalCooldownTicks", 24, 12, 200);
+    // Consecutive-hit bonus: each repeated sniper/volley hit on the same target adds this fraction,
+    // capped at the max, so focused fire ramps up.
+    STACK_STEP = b.defineInRange("stackDamageStep", .1, 0, 1);
+    STACK_MAX = b.defineInRange("stackDamageMax", .5, 0, 5);
     // Per-skill tables: damage, range, base cooldown in ticks.
     skill(b, Skill.SNIPER, "sniper", 8, 32, 72);
     skill(b, Skill.VOLLEY, "volley", 2, 24, 120);

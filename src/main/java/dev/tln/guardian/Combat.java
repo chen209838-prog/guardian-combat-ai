@@ -1,6 +1,7 @@
 package dev.tln.guardian;
 
 import java.util.Map;
+import java.util.UUID;
 import java.util.WeakHashMap;
 import net.minecraft.core.particles.BlockParticleOption;
 import net.minecraft.core.particles.ParticleOptions;
@@ -38,6 +39,10 @@ final class Combat {
       TagKey.create(Registries.ENTITY_TYPE, id("friendly"));
 
   private static final String HOME = "guardian_combat_ai.home4.";
+
+  /** Shared per-entity marker prefix; a "focus" mark tells allies to prioritise that victim. */
+  private static final String MARK = "guardian_combat_ai.mark.";
+
   private static final Map<ServerLevel, VisualBudget> VISUAL_BUDGETS = new WeakHashMap<>();
 
   private Combat() {}
@@ -64,6 +69,21 @@ final class Combat {
             || to.getType().is(FRIENDLY)
             || from.isAlliedTo(to)
             || to.isAlliedTo(from));
+  }
+
+  /** Resolves a stored UUID to a live living entity in {@code l}, or null if it has left. */
+  static LivingEntity entity(ServerLevel l, UUID id) {
+    return id != null && l.getEntity(id) instanceof LivingEntity t ? t : null;
+  }
+
+  /** Marks {@code e} as a focus target (e.g. a taunt victim) until the given game time. */
+  static void focus(Entity e, long until) {
+    e.getPersistentData().putLong(MARK + "focus", until);
+  }
+
+  /** True while {@code e} still carries an unexpired focus mark and allies should prefer it. */
+  static boolean focused(Entity e) {
+    return e.getPersistentData().getLong(MARK + "focus") > e.level().getGameTime();
   }
 
   // --- Guardian home anchor ---

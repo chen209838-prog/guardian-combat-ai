@@ -43,7 +43,9 @@ final class IronSettings {
       GUARD_REDUCTION,
       ADAPT_MAX,
       PUNCH_PENETRATION,
-      LAST_HEAL;
+      LAST_HEAL,
+      SHATTER,
+      PULL_COMBO;
   static ModConfigSpec.BooleanValue PURSUIT,
       ADAPT,
       REPAIR,
@@ -72,10 +74,13 @@ final class IronSettings {
     GUARD_REDUCTION = d(b, "guardReduction", .4, 0, .9);
     ADAPT_MAX = d(b, "adaptMaxReduction", .2, 0, .5);
     PUNCH_PENETRATION = d(b, "punchArmorReductionBypass", .35, 0, 1);
-    LAST_HEAL = d(b, "lastStandHealFraction", .2, 0, 1);
+    LAST_HEAL = d(b, "lastStandHealFraction", .18, 0, 1);
+    // Skill combos: shatter frozen victims, and reward a punch landed right after a pull.
+    SHATTER = d(b, "shatterMultiplier", 1.5, 1, 5);
+    PULL_COMBO = d(b, "pullComboMultiplier", 1.3, 1, 5);
     // Timings and behaviour toggles.
     GLOBAL = b.defineInRange("globalCooldownTicks", 24, 12, 200);
-    GUARD_TICKS = b.defineInRange("guardDurationTicks", 160, 20, 1200);
+    GUARD_TICKS = b.defineInRange("guardDurationTicks", 140, 20, 1200);
     PURSUIT = b.define("pursuitEnabled", true);
     ADAPT = b.define("adaptEnabled", true);
     REPAIR = b.define("repairEnabled", true);
@@ -87,11 +92,11 @@ final class IronSettings {
     skill(b, Skill.PUNCH, 12, 3.5, 96);
     skill(b, Skill.SLAM, 7, 4, 144);
     skill(b, Skill.CHARGE, 8, 20, 96);
-    skill(b, Skill.PULL, 0, 12, 180);
+    skill(b, Skill.PULL, 0, 12, 140);
     skill(b, Skill.WAVE, 6, 20, 72);
-    skill(b, Skill.TAUNT, 0, 10, 240);
+    skill(b, Skill.TAUNT, 0, 10, 200);
     skill(b, Skill.GUARD, 0, 10, 525);
-    skill(b, Skill.LAST, 10, 6, 2700);
+    skill(b, Skill.LAST, 10, 6, 2400);
     b.pop();
   }
 
