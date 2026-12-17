@@ -5,8 +5,8 @@ import java.util.Locale;
 import net.neoforged.neoforge.common.ModConfigSpec;
 
 /**
- * Iron golem config tree ({@code iron.ironV8.*}): base attributes, the mitigation/adaptation knobs,
- * and one {@link Spec} per {@link Skill} (damage / range / cooldown). Purely declarative.
+ * Iron golem config tree (top-level {@code ironV8.*}): base attributes, the mitigation/adaptation
+ * knobs, and one {@link Spec} per {@link Skill} (damage / range / cooldown). Purely declarative.
  */
 final class IronSettings {
   /** Every iron golem ability; also drives the cooldown and visual tables. */

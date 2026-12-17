@@ -4,7 +4,7 @@ import java.util.EnumMap;
 import net.neoforged.neoforge.common.ModConfigSpec;
 
 /**
- * Snow golem config tree ({@code snow.snowV8.*}): base attributes, the snowball/healing/shield
+ * Snow golem config tree (top-level {@code snowV8.*}): base attributes, the snowball/healing/shield
  * knobs, and one {@link SkillConfig} per {@link Skill} (damage / range / cooldown). Purely
  * declarative.
  */
