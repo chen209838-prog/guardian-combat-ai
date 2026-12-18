@@ -481,6 +481,9 @@ final class SnowCombat {
     put(g, k.name(), now(g) + config(k).cd().get());
     put(g, "global", now(g) + SnowSettings.GLOBAL.get());
     SkillVisuals.snowCast(l, g, k, visualTarget, range(k));
+    if (visualTarget != null) Combat.glow(visualTarget, 60);
+    if (k == ZERO || k == FIELD || k == PRISON)
+      Combat.warn(l, g.position(), "Snow Golem: " + k + " incoming");
     if (k == DODGE && state(g).retreat != null) SkillVisuals.dodgePath(l, g, state(g).retreat);
   }
 

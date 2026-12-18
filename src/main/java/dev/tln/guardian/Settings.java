@@ -15,6 +15,8 @@ final class Settings {
       COOPERATE,
       PARTICLES,
       SOUNDS,
+      GLOW_MARKS,
+      SOLID_SHAPES,
       FRIENDLY_FIRE_PROTECTION,
       IRON,
       SNOW;
@@ -32,6 +34,12 @@ final class Settings {
             .defineInRange("comboStrikeMultiplier", 1.2, 1, 5);
     PARTICLES = b.define("particles", true);
     SOUNDS = b.define("sounds", true);
+    GLOW_MARKS =
+        b.comment("Glowing outlines on cast targets and action-bar cast warnings (no particles).")
+            .define("glowMarks", true);
+    SOLID_SHAPES =
+        b.comment("Draw signature skills as solid block-model shapes instead of particle shapes.")
+            .define("solidShapes", true);
     FRIENDLY_FIRE_PROTECTION = b.define("friendlyFireProtection", true);
     MAX_TARGETS = b.defineInRange("maxAreaTargets", 8, 1, 32);
     SCAN_INTERVAL = b.defineInRange("decisionIntervalTicks", 10, 5, 40);

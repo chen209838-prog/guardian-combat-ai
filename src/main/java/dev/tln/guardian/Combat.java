@@ -14,6 +14,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.TagKey;
@@ -90,6 +91,31 @@ final class Combat {
   /** True while {@code e} still carries an unexpired focus mark and allies should prefer it. */
   static boolean focused(Entity e) {
     return e.getPersistentData().getLong(MARK + "focus") > e.level().getGameTime();
+  }
+
+  /** Puts a glowing outline on {@code e} for {@code ticks}; lapses automatically in the tick. */
+  static void glow(Entity e, long ticks) {
+    if (e == null || !Settings.GLOW_MARKS.get()) return;
+    e.getPersistentData().putLong(MARK + "glow", e.level().getGameTime() + Math.max(1, ticks));
+    e.setGlowingTag(true);
+  }
+
+  /** Clears a lapsed glow outline; called once per living entity each tick. */
+  private static void glowTick(LivingEntity e) {
+    CompoundTag n = e.getPersistentData();
+    long until = n.getLong(MARK + "glow");
+    if (until != 0 && e.level().getGameTime() > until) {
+      n.remove(MARK + "glow");
+      e.setGlowingTag(false);
+    }
+  }
+
+  /** Action-bar cast warning to players within 32 blocks of {@code p}; no world rendering. */
+  static void warn(ServerLevel l, Vec3 p, String text) {
+    if (!Settings.GLOW_MARKS.get()) return;
+    Component msg = Component.literal(text);
+    for (ServerPlayer sp : l.getPlayers(sp -> sp.position().distanceToSqr(p) <= 1024))
+      sp.displayClientMessage(msg, true);
   }
 
   /** Records that {@code owner} just hit {@code victim}, for the cross-guardian combo window. */
@@ -276,6 +302,7 @@ final class Combat {
       return;
     }
     if (!(event.getEntity() instanceof LivingEntity entity)) return;
+    glowTick(entity);
     SnowCombat.freezeTick(entity);
     if (entity instanceof Mob m && guardian(m) && protection() && ally(m, m.getTarget())) {
       m.setTarget(null);

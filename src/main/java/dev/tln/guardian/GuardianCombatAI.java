@@ -25,6 +25,10 @@ public final class GuardianCombatAI {
     NeoForge.EVENT_BUS.addListener(Combat::leave);
     NeoForge.EVENT_BUS.addListener(Combat::interact);
 
+    // Solid block-model skill shapes: per-server expiry sweep plus level-unload cleanup.
+    NeoForge.EVENT_BUS.addListener(DisplayVisuals::tick);
+    NeoForge.EVENT_BUS.addListener(DisplayVisuals::unload);
+
     // Operator debug command.
     NeoForge.EVENT_BUS.addListener(Combat::commands);
 

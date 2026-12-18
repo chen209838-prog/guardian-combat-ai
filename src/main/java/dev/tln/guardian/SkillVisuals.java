@@ -132,7 +132,7 @@ final class SkillVisuals {
 
   /** Wind-up visual for an iron skill, drawn while the cast is charging. */
   static void ironCast(ServerLevel l, Mob g, IronSettings.Skill k, LivingEntity t) {
-    if (!Settings.PARTICLES.get()) return;
+    if (!Settings.PARTICLES.get() && !Settings.SOLID_SHAPES.get()) return;
     Vec3 o = center(g), d = dir(g, t);
     ParticleOptions p = Combat.ironFx(k);
     switch (k) {
@@ -164,13 +164,25 @@ final class SkillVisuals {
         at(l, ParticleTypes.NOTE, o.add(0, 2.4, 0), 6, .5);
       }
       case GUARD -> {
-        pillars(l, p, g.position().add(0, .15, 0), 1.2, 2.4, 4);
-        dome(l, ParticleTypes.END_ROD, g.position().add(0, .1, 0), 1.5, 2);
+        if (Settings.SOLID_SHAPES.get()) {
+          DisplayVisuals.pillars(
+              l, g.position().add(0, .15, 0), 1.2, 2.4, 4, Blocks.IRON_BLOCK, 30);
+          DisplayVisuals.halo(l, g.position(), 1.5, Blocks.IRON_BLOCK, 30);
+        } else {
+          pillars(l, p, g.position().add(0, .15, 0), 1.2, 2.4, 4);
+          dome(l, ParticleTypes.END_ROD, g.position().add(0, .1, 0), 1.5, 2);
+        }
       }
       case LAST -> {
-        at(l, p, o, 36, .6);
-        ring(l, ParticleTypes.CRIT, o, 1.1, 12);
-        spiral(l, ParticleTypes.FLAME, g.position().add(0, .1, 0), 1.4, 3.2, 3, 12);
+        if (Settings.SOLID_SHAPES.get()) {
+          DisplayVisuals.ring(l, g.position(), 1.4, 8, Blocks.SMOOTH_STONE, 40);
+          DisplayVisuals.pillars(
+              l, g.position().add(0, .1, 0), 1.5, 3.0, 6, Blocks.IRON_BLOCK, 40);
+        } else {
+          at(l, p, o, 36, .6);
+          ring(l, ParticleTypes.CRIT, o, 1.1, 12);
+          spiral(l, ParticleTypes.FLAME, g.position().add(0, .1, 0), 1.4, 3.2, 3, 12);
+        }
       }
     }
   }
@@ -181,7 +193,7 @@ final class SkillVisuals {
     ParticleOptions p = Combat.ironFx(k);
     double f = power(g);
     r = Math.max(0, r);
-    if (Settings.PARTICLES.get())
+    if (Settings.PARTICLES.get() || Settings.SOLID_SHAPES.get())
       switch (k) {
         case PUNCH -> {
           if (t != null) {
@@ -194,10 +206,15 @@ final class SkillVisuals {
           }
         }
         case SLAM -> {
-          ring(l, p, o, r * .45, 16);
-          ring(l, p, o, r, 24);
-          spokes(l, p, o, r, 8);
-          dome(l, ParticleTypes.CLOUD, o.add(0, .05, 0), r, 2);
+          if (Settings.SOLID_SHAPES.get()) {
+            DisplayVisuals.halo(l, o, r, Blocks.STONE, 16);
+            DisplayVisuals.ring(l, o, r * .55, 12, Blocks.COBBLESTONE, 16);
+          } else {
+            ring(l, p, o, r * .45, 16);
+            ring(l, p, o, r, 24);
+            spokes(l, p, o, r, 8);
+            dome(l, ParticleTypes.CLOUD, o.add(0, .05, 0), r, 2);
+          }
           at(l, ParticleTypes.DUST_PLUME, o, cnt(28, f), .6);
           at(l, ParticleTypes.EXPLOSION, o.add(0, .2, 0), 2, .3);
         }
@@ -238,17 +255,27 @@ final class SkillVisuals {
           at(l, ParticleTypes.END_ROD, center(g).add(0, 2.2, 0), 12, .5);
         }
         case GUARD -> {
-          pillars(l, p, o, 1.3, 2.7, 8);
-          ring(l, p, o.add(0, 1.4, 0), 1.3, 16);
-          dome(l, ParticleTypes.END_ROD, o, 1.5, 3);
+          if (Settings.SOLID_SHAPES.get()) {
+            DisplayVisuals.pillars(l, o, 1.3, 2.7, 8, Blocks.IRON_BLOCK, 30);
+            DisplayVisuals.ring(l, o.add(0, 1.4, 0), 1.3, 12, Blocks.IRON_BLOCK, 30);
+          } else {
+            pillars(l, p, o, 1.3, 2.7, 8);
+            ring(l, p, o.add(0, 1.4, 0), 1.3, 16);
+            dome(l, ParticleTypes.END_ROD, o, 1.5, 3);
+          }
         }
         case LAST -> {
-          ring(l, p, o, r, 24);
-          pillars(l, Combat.blockFx(Blocks.IRON_BLOCK), o, r * .65, 3, 8);
+          if (Settings.SOLID_SHAPES.get()) {
+            DisplayVisuals.halo(l, o, r, Blocks.SMOOTH_STONE, 40);
+            DisplayVisuals.pillars(l, o, r * .65, 3, 8, Blocks.IRON_BLOCK, 40);
+          } else {
+            ring(l, p, o, r, 24);
+            pillars(l, Combat.blockFx(Blocks.IRON_BLOCK), o, r * .65, 3, 8);
+            dome(l, ParticleTypes.END_ROD, o, r * .8, 3);
+          }
           at(l, ParticleTypes.CRIT, center(g), cnt(36, f), .8);
           at(l, ParticleTypes.EXPLOSION_EMITTER, o.add(0, .5, 0), 1, .1);
-          ring(l, ParticleTypes.FLAME, o.add(0, .1, 0), r * .8, 20);
-          dome(l, ParticleTypes.END_ROD, o, r * .8, 3);
+          at(l, ParticleTypes.FLAME, o.add(0, .1, 0), cnt(20, f), .5);
         }
       }
     switch (k) {
@@ -268,20 +295,28 @@ final class SkillVisuals {
 
   /** One-shot "awakening" flourish the first time an iron golem drops into its lowest phase. */
   static void ironAwaken(ServerLevel l, Mob g) {
-    if (!Settings.PARTICLES.get()) return;
+    if (!Settings.PARTICLES.get() && !Settings.SOLID_SHAPES.get()) return;
     Vec3 o = g.position().add(0, .15, 0);
-    burst(l, ParticleTypes.FLAME, o.add(0, .1, 0), 2.2, 20);
-    burst(l, ParticleTypes.CRIT, o.add(0, .1, 0), 1.4, 16);
-    spiral(l, ParticleTypes.ELECTRIC_SPARK, o, 1.6, 2.8, 3, 16);
-    ring(l, ParticleTypes.CRIT, o, 2.4, 24);
-    pillars(l, Combat.blockFx(Blocks.IRON_BLOCK), o, 1.4, 3, 8);
-    dome(l, ParticleTypes.END_ROD, o, 1.8, 3);
+    if (Settings.SOLID_SHAPES.get()) {
+      DisplayVisuals.halo(l, o, 2.2, Blocks.IRON_BLOCK, 40);
+      DisplayVisuals.pillars(l, o, 1.4, 3, 8, Blocks.IRON_BLOCK, 40);
+    } else {
+      burst(l, ParticleTypes.FLAME, o.add(0, .1, 0), 2.2, 20);
+      burst(l, ParticleTypes.CRIT, o.add(0, .1, 0), 1.4, 16);
+      spiral(l, ParticleTypes.ELECTRIC_SPARK, o, 1.6, 2.8, 3, 16);
+      ring(l, ParticleTypes.CRIT, o, 2.4, 24);
+      pillars(l, Combat.blockFx(Blocks.IRON_BLOCK), o, 1.4, 3, 8);
+      dome(l, ParticleTypes.END_ROD, o, 1.8, 3);
+    }
   }
 
   /** Repeating ring while Iron Bulwark is active. */
   static void guardPulse(ServerLevel l, Mob g) {
-    if (Settings.PARTICLES.get()) {
-      Vec3 o = g.position().add(0, .3, 0);
+    if (!Settings.PARTICLES.get() && !Settings.SOLID_SHAPES.get()) return;
+    Vec3 o = g.position().add(0, .3, 0);
+    if (Settings.SOLID_SHAPES.get()) {
+      DisplayVisuals.halo(l, o, 1.3, Blocks.IRON_BLOCK, 12);
+    } else {
       ParticleOptions p = Combat.blockFx(Blocks.IRON_BLOCK);
       ring(l, p, o, 1.3, 12);
       ring(l, p, o.add(0, 1.8, 0), 1.3, 12);
@@ -296,7 +331,7 @@ final class SkillVisuals {
     Vec3 o = g.position().add(0, .14, 0), d = dir(g, target);
     ParticleOptions p = Combat.snowFx(k);
     r = Math.max(0, r);
-    if (Settings.PARTICLES.get())
+    if (Settings.PARTICLES.get() || Settings.SOLID_SHAPES.get())
       switch (k) {
         case SNIPER -> {
           Vec3 q = center(g).add(d.scale(.65));
@@ -319,27 +354,41 @@ final class SkillVisuals {
           if (target != null) cage(l, target);
         }
         case SHIELD -> {
-          pillars(l, p, o, .85, 1.9, 6);
-          ring(l, p, o.add(0, 1.8, 0), .85, 12);
-          dome(l, ParticleTypes.SNOWFLAKE, o, 1.0, 2);
+          if (Settings.SOLID_SHAPES.get()) {
+            DisplayVisuals.pillars(l, o, .85, 1.9, 6, Blocks.PACKED_ICE, 40);
+            DisplayVisuals.cube(l, o.add(0, 1.8, 0), .5, Blocks.PACKED_ICE, 40);
+          } else {
+            pillars(l, p, o, .85, 1.9, 6);
+            ring(l, p, o.add(0, 1.8, 0), .85, 12);
+            dome(l, ParticleTypes.SNOWFLAKE, o, 1.0, 2);
+          }
         }
         case DODGE -> {
           at(l, ParticleTypes.SNOWFLAKE, center(g), 20, .4);
           at(l, ParticleTypes.POOF, o, 12, .35);
         }
         case FIELD -> {
-          ring(l, p, o, r, 24);
-          ring(l, ParticleTypes.SNOWFLAKE, o, r * .55, 16);
-          dome(l, ParticleTypes.SNOWFLAKE, o, r * .9, 2);
+          if (Settings.SOLID_SHAPES.get()) {
+            DisplayVisuals.ring(l, o, r, 20, Blocks.POWDER_SNOW, 30);
+          } else {
+            ring(l, p, o, r, 24);
+            ring(l, ParticleTypes.SNOWFLAKE, o, r * .55, 16);
+            dome(l, ParticleTypes.SNOWFLAKE, o, r * .9, 2);
+          }
         }
         case ZERO -> {
-          ring(l, p, o, r, 24);
-          pillars(l, p, o, r * .75, 2.8, 10);
-          spokes(l, p, o, r, 8);
+          if (Settings.SOLID_SHAPES.get()) {
+            DisplayVisuals.halo(l, o, r, Blocks.BLUE_ICE, 60);
+            DisplayVisuals.pillars(l, o, r * .75, 2.8, 10, Blocks.BLUE_ICE, 60);
+            DisplayVisuals.ring(l, o.add(0, 1.2, 0), r, 20, Blocks.PACKED_ICE, 60);
+          } else {
+            ring(l, p, o, r, 24);
+            pillars(l, p, o, r * .75, 2.8, 10);
+            spokes(l, p, o, r, 8);
+            dome(l, ParticleTypes.SNOWFLAKE, o, r * .9, 3);
+          }
           at(l, ParticleTypes.SNOWFLAKE, center(g), 48, .9);
           at(l, ParticleTypes.SONIC_BOOM, center(g).add(d.scale(r * .5)), 1, .1);
-          ring(l, ParticleTypes.SNOWFLAKE, o.add(0, 1.2, 0), r, 24);
-          dome(l, ParticleTypes.SNOWFLAKE, o, r * .9, 3);
           at(l, ParticleTypes.EXPLOSION, o.add(0, .4, 0), 3, .5);
         }
       }
@@ -371,20 +420,29 @@ final class SkillVisuals {
 
   /** Ice cage built around a Frost Prison target. */
   static void cage(ServerLevel l, LivingEntity t) {
-    if (!Settings.PARTICLES.get()) return;
+    if (!Settings.PARTICLES.get() && !Settings.SOLID_SHAPES.get()) return;
     Vec3 o = t.position().add(0, .1, 0);
     double r = Math.max(.45, t.getBbWidth() * .68), h = Math.min(4, t.getBbHeight() + .3);
-    ParticleOptions p = Combat.blockFx(Blocks.PACKED_ICE);
-    pillars(l, p, o, r, h, 4);
-    ring(l, p, o, r, 8);
-    ring(l, p, o.add(0, h, 0), r, 8);
-    at(l, ParticleTypes.SNOWFLAKE, o.add(0, h * .5, 0), 8, r * .9);
+    if (Settings.SOLID_SHAPES.get()) {
+      DisplayVisuals.pillars(l, o, r, h, 4, Blocks.PACKED_ICE, 60);
+      DisplayVisuals.ring(l, o, r, 6, Blocks.PACKED_ICE, 60);
+      DisplayVisuals.ring(l, o.add(0, h, 0), r, 6, Blocks.PACKED_ICE, 60);
+    } else {
+      ParticleOptions p = Combat.blockFx(Blocks.PACKED_ICE);
+      pillars(l, p, o, r, h, 4);
+      ring(l, p, o, r, 8);
+      ring(l, p, o.add(0, h, 0), r, 8);
+      at(l, ParticleTypes.SNOWFLAKE, o.add(0, h * .5, 0), 8, r * .9);
+    }
   }
 
   /** Repeating field ring while Winter Field is active. */
   static void fieldPulse(ServerLevel l, Mob g, double r) {
-    if (Settings.PARTICLES.get()) {
-      Vec3 o = g.position().add(0, .15, 0);
+    if (!Settings.PARTICLES.get() && !Settings.SOLID_SHAPES.get()) return;
+    Vec3 o = g.position().add(0, .15, 0);
+    if (Settings.SOLID_SHAPES.get()) {
+      DisplayVisuals.halo(l, o, r, Blocks.POWDER_SNOW, 22);
+    } else {
       ring(l, Combat.blockFx(Blocks.POWDER_SNOW), o, r, 24);
       for (int i = 0; i < 8; i++) {
         double a = i * Math.PI / 4 + g.tickCount * .03;
@@ -400,8 +458,11 @@ final class SkillVisuals {
 
   /** Repeating ring while Frost Shield is up. */
   static void shieldPulse(ServerLevel l, Mob g) {
-    if (Settings.PARTICLES.get()) {
-      Vec3 o = g.position().add(0, .2, 0);
+    if (!Settings.PARTICLES.get() && !Settings.SOLID_SHAPES.get()) return;
+    Vec3 o = g.position().add(0, .2, 0);
+    if (Settings.SOLID_SHAPES.get()) {
+      DisplayVisuals.halo(l, o, .85, Blocks.PACKED_ICE, 12);
+    } else {
       ParticleOptions p = Combat.blockFx(Blocks.PACKED_ICE);
       ring(l, p, o, .85, 12);
       ring(l, p, o.add(0, 1.5, 0), .85, 12);

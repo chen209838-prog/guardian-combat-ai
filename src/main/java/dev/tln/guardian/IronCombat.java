@@ -535,6 +535,9 @@ final class IronCombat {
     put(g, k.name(), now + Math.max(cd, delay + IronSettings.GLOBAL.get()));
     put(g, "global", now + delay + IronSettings.GLOBAL.get());
     SkillVisuals.ironCast(l, g, k, target);
+    if (target != null) Combat.glow(target, delay + 60);
+    if (delay > 0 && (k == SLAM || k == WAVE || k == CHARGE || k == LAST))
+      Combat.warn(l, g.position(), "Iron Golem: " + k + " incoming");
     Cast c = new Cast(k, target == null ? null : target.getUUID(), now + delay);
     if (delay == 0) resolve(g, l, s, c);
     else s.cast = c;
