@@ -147,3 +147,7 @@ Enhanced AI：不清空原版 Goal，也不用 Mixin；寻路请求、仇恨和�
 ## 静态检查与限制
 
 Java 21 语法解析通过 13 个生产源码文件；纯函数层断言通过 457 项（铁傀儡数值 38、雪傀儡数值 36、几何 39、粒子预算 344）。这些都不等于 NeoForge 类型检查、游戏内测试或兼容性证明。`gradle --no-daemon build` 可编译出 JAR；完整接口校验和游戏内行为仍要正式构建与实机测试。已核对 1.21.1 的 Snowball 构造器、LivingChangeTargetEvent、EntityJoinLevelEvent 等接口。
+
+## 联合实机验收
+
+[双模组测试记录、截图与复现步骤](docs/joint-client/README.md)
