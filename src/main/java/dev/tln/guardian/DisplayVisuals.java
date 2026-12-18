@@ -103,7 +103,7 @@ final class DisplayVisuals {
             new Vector3f((float) sx, (float) sy, (float) sz),
             new Quaternionf()));
     d.setPos(pos.x, pos.y, pos.z);
-    d.setBillboard(Display.Billboard.FIXED);
+    d.setBillboard(Display.BillboardConstraints.FIXED);
     d.setViewRange((float) Math.max(16, Math.max(sx, sz) * 2));
     l.addFreshEntity(d);
     led.entries.add(new Entry(d, l.getGameTime() + life, pos.x, pos.z));

@@ -8,6 +8,7 @@ base { archivesName = 'guardian-combat-ai-neoforge-1.21.1' }
 java { toolchain.languageVersion = JavaLanguageVersion.of(21) }
 neoForge {
     version = providers.gradleProperty('neoforge_version').get()
+    accessTransformers.from 'src/main/resources/META-INF/accesstransformer.cfg'
     runs {
         client { client() }
         server { server(); programArgument '--nogui' }
