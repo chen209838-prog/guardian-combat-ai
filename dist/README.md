@@ -1,0 +1,19 @@
+# 成品（dist）
+
+本目录收录可直接分发的模组成品 jar。成品随源码一起纳入版本控制，便于下载使用。
+
+| 文件 | 说明 | 大小 (字节) | SHA-256 |
+|---|---|---|---|
+| `guardian-combat-ai-neoforge-1.21.1-1.0.0-alpha.12.jar` | NeoForge 1.21.1 模组成品（铁傀儡 8 技能、雪傀儡 8 技能、雪球治疗、友伤保护、射程/几何、特效与粒子预算、跨傀儡协同、`/guardian` 调试命令） | 83751 | `eb056a32ce5acfd19a70da4a93af80a4f2855ca4eaa96cf224e509538924b5a6` |
+
+## 使用
+
+放入 Minecraft 1.21.1 的 `mods/` 目录，配套 NeoForge 21.1.172（21.1.x）。
+
+## 重建
+
+```bash
+gradle --no-daemon build
+```
+
+产物位于 `build/libs/`。GitHub Actions 的 `build.yml` 工作流也会在每次推送时构建，并以 artifact `guardian-combat-ai-alpha12` 归档同一 jar。
