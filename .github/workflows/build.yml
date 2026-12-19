@@ -40,6 +40,6 @@ jobs:
         run: gradle --no-daemon build
       - uses: actions/upload-artifact@v4
         with:
-          name: guardian-combat-ai-alpha12
+          name: guardian-combat-ai-alpha14
           path: build/libs/*.jar
           if-no-files-found: error

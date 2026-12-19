@@ -3,7 +3,7 @@ loaderVersion="[4,)"
 license="MIT"
 [[mods]]
 modId="guardian_combat_ai"
-version="1.0.0-alpha.12"
+version="1.0.0-alpha.14"
 displayName="Guardian Combat AI"
 authors="THE LONG NIGHT"
 description='''Staged combat skills, cooperative behavior, snowball healing and friendly-fire protection for vanilla iron and snow golems — 8 iron-golem skills and 8 snow-golem skills, tunable through serverconfig and data-pack tags. Requires Minecraft 1.21.1, NeoForge 21.1.172+, and Java 21.'''
